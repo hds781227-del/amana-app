@@ -15,7 +15,7 @@ service cloud.firestore {
 
     match /commandes/{id} {
       allow create: if request.resource.data.statut == 'nouvelle'
-        && request.resource.data.service is string
+        && request.resource.data['service'] is string
         && request.resource.data.lignes is list
         && request.resource.data.lignes.size() > 0
         && request.resource.data.lignes.size() <= 30
