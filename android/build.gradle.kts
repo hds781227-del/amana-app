@@ -22,3 +22,11 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// L'analyse lint "vital" plante dans certains plugins (firebase_core) en
+// build release ; elle ne change rien a l'APK, on la desactive.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+        enabled = false
+    }
+}
