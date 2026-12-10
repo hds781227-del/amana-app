@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../client_profile.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../orders.dart';
@@ -38,30 +40,44 @@ class _ChantierScreenState extends State<ChantierScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    ClientProfile.load().then((p) {
+      if (!mounted) return;
+      if (_name.text.isEmpty) _name.text = p.$1;
+      if (_phone.text.isEmpty) _phone.text = p.$2;
+    });
+  }
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    final title = tr(context, 'quoteSent');
-    final body = tr(context, 'quoteSentBody');
+    final sent = (tr(context, 'quoteSent'), tr(context, 'quoteSentBody'));
+    final queued = (tr(context, 'orderQueued'), tr(context, 'orderQueuedBody'));
     final error = tr(context, 'sendError');
     final langue = Localizations.localeOf(context).languageCode;
+    final name = _name.text.trim(), phone = _phone.text.trim();
     setState(() => _sending = true);
+    SendStatus status;
     try {
-      await OrderService.sendQuoteRequest(
+      await ClientProfile.save(name, phone);
+      status = await OrderService.sendQuoteRequest(
         type: _type,
-        name: _name.text.trim(),
-        phone: _phone.text.trim(),
+        name: name,
+        phone: phone,
         description: _desc.text.trim(),
         location: widget.location,
         langue: langue,
       );
-    } catch (_) {
+    } on FirebaseException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: Text('$error (${e.code})')));
       return;
     }
     if (!mounted) return;
+    final (title, body) = status == SendStatus.sent ? sent : queued;
     Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => DoneScreen(title: title, body: body)));
   }

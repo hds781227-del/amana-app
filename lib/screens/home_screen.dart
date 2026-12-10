@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../admin/admin_login.dart';
 import '../app_state.dart';
 import '../l10n.dart';
 import '../location.dart';
@@ -72,6 +73,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   Navigator.pop(ctx);
                 },
               ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined,
+                  color: AppColors.navy),
+              title: Text(tr(context, 'admin')),
+              onTap: () {
+                Navigator.pop(ctx);
+                openAdmin(context);
+              },
+            ),
           ],
         ),
       ),

@@ -25,9 +25,21 @@ Le fichier `firestore.rules` est à coller dans la console Firebase
 (Firestore, onglet Règles, puis Publier). Les clients peuvent seulement créer
 une commande ; la lecture se fait dans la console.
 
+- Espace administration (Paramètres > Espace administration) : connexion
+  par e-mail, commandes et devis en temps réel, appel du client, itinéraire,
+  changement de statut.
+
+## Donner l'accès administrateur
+
+1. Console Firebase > Authentication > Méthode de connexion : activer
+   « Adresse e-mail/Mot de passe ».
+2. Authentication > Utilisateurs > Ajouter un utilisateur (e-mail + mot de
+   passe), puis copier son « UID utilisateur ».
+3. Firestore > Données > Commencer une collection `admins`, ID du document =
+   l'UID copié, un champ `nom` (texte).
+
 ## À venir
 
-- Espace administration pour voir et assigner les commandes.
 - Espace agent, suivi en temps réel et chat.
 - Paiement mobile money automatique (contrat marchand Airtel / Moov).
 
