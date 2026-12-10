@@ -54,6 +54,8 @@ const Map<String, Map<String, String>> _texts = {
     'backHome': "Retour à l'accueil",
     'required': 'Champ obligatoire',
     'nothingSelected': 'Choisissez au moins une prestation',
+    'sendError':
+        "L'envoi a échoué. Vérifiez votre connexion internet et réessayez.",
   },
   'ar': {
     'welcome': 'مرحبًا',
@@ -105,6 +107,7 @@ const Map<String, Map<String, String>> _texts = {
     'backHome': 'العودة إلى الرئيسية',
     'required': 'حقل إلزامي',
     'nothingSelected': 'اختر خدمة واحدة على الأقل',
+    'sendError': 'تعذّر الإرسال. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.',
   },
 };
 

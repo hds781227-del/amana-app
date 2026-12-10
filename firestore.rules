@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Regles de securite Firestore pour l'appli ETS TAP-PAUL AMANA.
+// A coller dans la console Firebase : Firestore > Regles > Publier.
+// Pour l'instant, les clients peuvent seulement CREER une commande ou une
+// demande de devis. Personne ne peut lire ni modifier depuis l'appli :
+// l'administration consulte les commandes dans la console Firebase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validPosition(d) {
+      return d.position == null
+        || (d.position.lat is number && d.position.lng is number);
+    }
+
+    match /commandes/{id} {
+      allow create: if request.resource.data.statut == 'nouvelle'
+        && request.resource.data.service is string
+        && request.resource.data.lignes is list
+        && request.resource.data.lignes.size() > 0
+        && request.resource.data.lignes.size() <= 30
+        && request.resource.data.total is int
+        && request.resource.data.paiement in ['especes', 'airtel', 'moov']
+        && request.resource.data.creeLe == request.time
+        && validPosition(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    match /devis/{id} {
+      allow create: if request.resource.data.statut == 'nouvelle'
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() <= 100
+        && request.resource.data.telephone is string
+        && request.resource.data.telephone.size() <= 30
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.creeLe == request.time
+        && validPosition(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

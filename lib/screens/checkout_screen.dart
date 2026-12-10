@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../catalog.dart';
 import '../l10n.dart';
 import '../location.dart';
+import '../orders.dart';
 import '../theme.dart';
 import 'done_screen.dart';
 
@@ -24,6 +25,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   DateTime? _date;
   final _landmark = TextEditingController();
   PaymentMethod _payment = PaymentMethod.cash;
+  bool _sending = false;
 
   int get _total => widget.lines.fold(0, (s, l) => s + l.total);
 
@@ -48,19 +50,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
-  void _confirm() {
-    if (_date == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${tr(context, 'date')} : ${tr(context, 'required')}')));
+  Future<void> _confirm() async {
+    final date = _date;
+    if (date == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${tr(context, 'date')} : ${tr(context, 'required')}')));
       return;
     }
-    // TODO(firebase): enregistrer la commande dans Firestore :
-    // service, lignes, total, _date, _landmark, _payment, widget.location.
+    final title = tr(context, 'orderSent');
+    final body = tr(context, 'orderSentBody');
+    final error = tr(context, 'sendError');
+    final langue = Localizations.localeOf(context).languageCode;
+    setState(() => _sending = true);
+    try {
+      await OrderService.sendOrder(
+        service: widget.service,
+        lines: widget.lines,
+        date: date,
+        landmark: _landmark.text.trim(),
+        payment: const {
+          PaymentMethod.cash: 'especes',
+          PaymentMethod.airtel: 'airtel',
+          PaymentMethod.moov: 'moov',
+        }[_payment]!,
+        location: widget.location,
+        langue: langue,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-            builder: (_) => DoneScreen(
-                title: tr(context, 'orderSent'),
-                body: tr(context, 'orderSentBody'))),
+        MaterialPageRoute(builder: (_) => DoneScreen(title: title, body: body)),
         (r) => r.isFirst);
   }
 
@@ -159,7 +184,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ]),
               const SizedBox(height: 10),
               ElevatedButton(
-                  onPressed: _confirm, child: Text(tr(context, 'confirm'))),
+                  onPressed: _sending ? null : _confirm,
+                  child: Text(tr(context, 'confirm'))),
             ],
           ),
         ),

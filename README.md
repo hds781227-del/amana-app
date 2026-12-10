@@ -15,9 +15,19 @@ installation GPS voiture / moto.
 - Récapitulatif : date et heure, repère, paiement (espèces, Airtel Money,
   Moov Money).
 
+- Envoi des commandes et des demandes de devis à Firebase (projet
+  `amana-app-d24c0`, collections `commandes` et `devis`), avec la position GPS
+  et un lien d'itinéraire.
+
+## Règles de sécurité
+
+Le fichier `firestore.rules` est à coller dans la console Firebase
+(Firestore, onglet Règles, puis Publier). Les clients peuvent seulement créer
+une commande ; la lecture se fait dans la console.
+
 ## À venir
 
-- Envoi des commandes au serveur (Firebase) et espace administration.
+- Espace administration pour voir et assigner les commandes.
 - Espace agent, suivi en temps réel et chat.
 - Paiement mobile money automatique (contrat marchand Airtel / Moov).
 

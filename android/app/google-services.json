@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1091055356149",
+    "project_id": "amana-app-d24c0",
+    "storage_bucket": "amana-app-d24c0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091055356149:android:728088fb7c5aa7b1a29dbc",
+        "android_client_info": {
+          "package_name": "com.tappaulamana.amanaApp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlxBfthRaI9FK7UuBzCRth_8x-UhrV_LE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

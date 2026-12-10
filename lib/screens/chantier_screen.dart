@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../location.dart';
+import '../orders.dart';
 import '../theme.dart';
 import 'done_screen.dart';
 
@@ -20,6 +21,7 @@ class _ChantierScreenState extends State<ChantierScreen> {
   final _phone = TextEditingController();
   final _desc = TextEditingController();
   String _type = 'Après construction';
+  bool _sending = false;
 
   static const _types = [
     ('Après construction', 'بعد البناء'),
@@ -36,14 +38,32 @@ class _ChantierScreenState extends State<ChantierScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    // TODO(firebase): enregistrer la demande de devis dans Firestore
-    // avec _type, _name, _phone, _desc et widget.location.
+    final title = tr(context, 'quoteSent');
+    final body = tr(context, 'quoteSentBody');
+    final error = tr(context, 'sendError');
+    final langue = Localizations.localeOf(context).languageCode;
+    setState(() => _sending = true);
+    try {
+      await OrderService.sendQuoteRequest(
+        type: _type,
+        name: _name.text.trim(),
+        phone: _phone.text.trim(),
+        description: _desc.text.trim(),
+        location: widget.location,
+        langue: langue,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => DoneScreen(
-            title: tr(context, 'quoteSent'),
-            body: tr(context, 'quoteSentBody'))));
+        builder: (_) => DoneScreen(title: title, body: body)));
   }
 
   @override
@@ -104,7 +124,8 @@ class _ChantierScreenState extends State<ChantierScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton(
-              onPressed: _submit, child: Text(tr(context, 'requestQuote'))),
+              onPressed: _sending ? null : _submit,
+              child: Text(tr(context, 'requestQuote'))),
         ),
       ),
     );
