@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Connexion par e-mail et mot de passe pour la direction et les equipes
 /// A, B, C, D. Les comptes sont crees dans la console Firebase ; aucun mot
@@ -39,9 +40,13 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
       _error = null;
     });
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: _email.text.trim(), password: _password.text);
       await state.refresh();
+      if (state.role != Role.team && state.role != Role.direction) {
+        await claimTeamInvitation(cred.user);
+        await state.refresh();
+      }
     } on FirebaseException {
       setState(() {
         _busy = false;
@@ -110,4 +115,21 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
       ),
     );
   }
+}
+
+/// Premier login d'un compte equipe : si la direction a rattache son e-mail
+/// a une equipe (invitationsEquipe/{email}), le compte s'enregistre dans
+/// comptesEquipe/{uid}. Les regles Firestore verifient l'e-mail du compte.
+Future<void> claimTeamInvitation(User? user) async {
+  final email = user?.email?.toLowerCase();
+  if (user == null || email == null) return;
+  final db = FirebaseFirestore.instance;
+  try {
+    final inv = await db.doc('invitationsEquipe/$email').get();
+    final team = inv.data()?['equipe'];
+    if (team is! String) return;
+    await db
+        .doc('comptesEquipe/${user.uid}')
+        .set({'equipe': team, 'email': email});
+  } catch (_) {}
 }

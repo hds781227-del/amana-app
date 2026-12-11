@@ -196,16 +196,16 @@ class TeamsView extends StatelessWidget {
       sectionTitle('Comptes équipe (connexion)'),
       const Text(
           '1. Console Firebase > Authentication > Ajouter un utilisateur (e-mail + mot de passe). '
-          "2. Copier l'UID. 3. Le rattacher ici à une équipe. Les mots de passe ne sont jamais saisis dans l'appli.",
+          "2. Ici, rattacher cet e-mail à une équipe. 3. L'équipe se connecte : le compte est reconnu automatiquement. "
+          "Les mots de passe ne sont jamais saisis dans l'appli.",
           style: TextStyle(color: AppColors.muted)),
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _db.collection('comptesEquipe').snapshots(),
+        stream: _db.collection('invitationsEquipe').snapshots(),
         builder: (context, snap) => Column(children: [
           for (final d in snap.data?.docs ?? const [])
             ListTile(
-              title: Text('Équipe ${d['equipe']}'),
-              subtitle: Text('${d['email'] ?? ''}\nUID ${d.id}'),
-              isThreeLine: true,
+              leading: const Icon(Icons.mail_outline),
+              title: Text('${d.id} → équipe ${d['equipe']}'),
               trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => d.reference.delete()),
@@ -214,13 +214,11 @@ class TeamsView extends StatelessWidget {
       ),
       OutlinedButton.icon(
         icon: const Icon(Icons.link),
-        label: const Text('Rattacher un compte à une équipe'),
+        label: const Text('Rattacher un e-mail à une équipe'),
         onPressed: () async {
-          final uid = await askText(context, 'UID du compte', label: 'UID');
-          if (uid == null || uid.isEmpty || !context.mounted) return;
-          final email = await askText(context, 'E-mail du compte (pour mémoire)',
+          final email = await askText(context, "E-mail du compte de l'équipe",
               label: 'E-mail');
-          if (!context.mounted) return;
+          if (email == null || !email.contains('@') || !context.mounted) return;
           final team = await showDialog<String>(
             context: context,
             builder: (ctx) => SimpleDialog(
@@ -235,9 +233,25 @@ class TeamsView extends StatelessWidget {
           );
           if (team == null) return;
           await _db
-              .doc('comptesEquipe/$uid')
-              .set({'equipe': team, 'email': email ?? ''});
+              .doc('invitationsEquipe/${email.trim().toLowerCase()}')
+              .set({'equipe': team});
         },
+      ),
+      sectionTitle('Comptes reconnus'),
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _db.collection('comptesEquipe').snapshots(),
+        builder: (context, snap) => Column(children: [
+          for (final d in snap.data?.docs ?? const [])
+            ListTile(
+              title: Text('Équipe ${d['equipe']}'),
+              subtitle: Text('${d['email'] ?? ''}\nUID ${d.id}'),
+              isThreeLine: true,
+              trailing: IconButton(
+                  tooltip: 'Retirer ce compte',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => d.reference.delete()),
+            ),
+        ]),
       ),
     ]);
   }

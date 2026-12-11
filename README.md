@@ -13,7 +13,7 @@ et décisions de la direction du 11/12.
 | Direction | Compte e-mail + mot de passe avec un document `admins/{uid}` | Tout |
 
 Les droits sont contrôlés côté serveur par `firestore.rules` (cacher un bouton
-ne suffit pas). Les règles sont testées dans `firestore-tests/` (62 cas).
+ne suffit pas). Les règles sont testées dans `firestore-tests/` (70 cas).
 
 ## Catégories et calculs
 

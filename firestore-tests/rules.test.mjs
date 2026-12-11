@@ -106,6 +106,17 @@ await t('direction cree un service', assertSucceeds(boss.collection('services').
 await t('client lit son role (admins/c1 absent)', assertSucceeds(client.doc('admins/c1').get()));
 await t('client lit son role (comptesEquipe/c1)', assertSucceeds(client.doc('comptesEquipe/c1').get()));
 
+const teamD = env.authenticatedContext('teamD', { email: 'Equipe.D@tappaulamana.com' }).firestore();
+const intrus = env.authenticatedContext('intrus', { email: 'intrus@x.com' }).firestore();
+await t('equipe ne cree pas d invitation', assertFails(teamA.doc('invitationsEquipe/equipe.d@tappaulamana.com').set({ equipe: 'D' })));
+await t('direction invite un e-mail', assertSucceeds(boss.doc('invitationsEquipe/equipe.d@tappaulamana.com').set({ equipe: 'D' })));
+await t('le bon compte lit son invitation', assertSucceeds(teamD.doc('invitationsEquipe/equipe.d@tappaulamana.com').get()));
+await t('un autre ne lit pas l invitation', assertFails(intrus.doc('invitationsEquipe/equipe.d@tappaulamana.com').get()));
+await t('autre compte ne prend pas l invitation', assertFails(intrus.doc('comptesEquipe/intrus').set({ equipe: 'D', email: 'equipe.d@tappaulamana.com' })));
+await t('le compte ne choisit pas une autre equipe', assertFails(teamD.doc('comptesEquipe/teamD').set({ equipe: 'A', email: 'equipe.d@tappaulamana.com' })));
+await t('le compte invite se rattache', assertSucceeds(teamD.doc('comptesEquipe/teamD').set({ equipe: 'D', email: 'equipe.d@tappaulamana.com' })));
+await t('il ne change plus d equipe ensuite', assertFails(teamD.doc('comptesEquipe/teamD').set({ equipe: 'A', email: 'equipe.d@tappaulamana.com' })));
+
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

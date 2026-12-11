@@ -190,9 +190,24 @@ service cloud.firestore {
       allow read: if isAdmin() || (isTeamAccount() && myTeam() == team);
       allow write: if isAdmin();
     }
+    // La direction rattache un e-mail a une equipe ; au premier login, le
+    // compte qui a CET e-mail s'enregistre lui-meme dans comptesEquipe.
+    match /invitationsEquipe/{email} {
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.token.email != null
+            && request.auth.token.email.lower() == email);
+      allow write: if isAdmin()
+        && request.resource.data.equipe in ['A', 'B', 'C', 'D'];
+      allow delete: if isAdmin();
+    }
     match /comptesEquipe/{accountId} {
       allow read: if isAdmin() || (signedIn() && uid() == accountId);
       allow write: if isAdmin();
+      allow create: if signedIn() && uid() == accountId
+        && request.auth.token.email != null
+        && request.resource.data.keys().hasOnly(['equipe', 'email'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.equipe == get(/databases/$(database)/documents/invitationsEquipe/$(request.auth.token.email.lower())).data.equipe;
     }
 
     // Un document admins/{uid} par membre de la direction, cree dans la

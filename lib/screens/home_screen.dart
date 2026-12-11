@@ -13,6 +13,7 @@ import 'my_orders_screen.dart';
 import 'nadif_screen.dart';
 import 'other_services_screen.dart';
 import 'register_screen.dart';
+import '../staff/staff_login.dart';
 
 /// Accueil client : position, quatre categories, contact.
 class HomeScreen extends StatefulWidget {
@@ -75,6 +76,47 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () {
               Navigator.pop(ctx);
               _open(const RegisterScreen(edit: true));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: Text(pick(context, 'Espace équipes et direction',
+                'فضاء الفرق والإدارة')),
+            onTap: () {
+              Navigator.pop(ctx);
+              _open(const StaffLoginScreen());
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: Text(pick(context, 'Se déconnecter', 'تسجيل الخروج'),
+                style: const TextStyle(color: Colors.red)),
+            onTap: () async {
+              Navigator.pop(ctx);
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  title: Text(pick(context, 'Se déconnecter ?', 'تسجيل الخروج؟')),
+                  content: Text(pick(
+                      context,
+                      'Vos commandes restent enregistrées chez AMANA NADIF. '
+                          'Mais sans SMS, ce compte est lié à ce téléphone : '
+                          'en revenant, vous vous réinscrirez et vous ne verrez plus '
+                          "l'historique de vos anciennes commandes dans l'appli.",
+                      'تبقى طلباتك مسجلة لدى أمانة نظيف. لكن هذا الحساب مرتبط بهذا الهاتف: '
+                          'عند العودة ستسجل من جديد ولن ترى سجل طلباتك السابقة في التطبيق.')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(d, false),
+                        child: Text(pick(context, 'Annuler', 'إلغاء'))),
+                    TextButton(
+                        onPressed: () => Navigator.pop(d, true),
+                        child: Text(pick(context, 'Se déconnecter', 'تسجيل الخروج'),
+                            style: const TextStyle(color: Colors.red))),
+                  ],
+                ),
+              );
+              if (ok == true) await state.signOut();
             },
           ),
         ]),
