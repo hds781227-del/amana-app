@@ -1,38 +1,21 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_state.dart';
 import '../l10n.dart';
 import '../theme.dart';
-import 'admin_home.dart';
 
-/// Un compte est administrateur si le document admins/{uid} existe.
-/// Ce document se cree uniquement depuis la console Firebase.
-Future<bool> isAdmin(User user) async {
-  final doc = await FirebaseFirestore.instance
-      .collection('admins')
-      .doc(user.uid)
-      .get();
-  return doc.exists;
-}
-
-/// Ouvre l'espace administration : connexion si besoin, puis les commandes.
-Future<void> openAdmin(BuildContext context) async {
-  final user = FirebaseAuth.instance.currentUser;
-  final ok = user != null && await isAdmin(user).catchError((_) => false);
-  if (!context.mounted) return;
-  Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ok ? const AdminHomeScreen() : const AdminLoginScreen()));
-}
-
-class AdminLoginScreen extends StatefulWidget {
-  const AdminLoginScreen({super.key});
+/// Connexion par e-mail et mot de passe pour la direction et les equipes
+/// A, B, C, D. Les comptes sont crees dans la console Firebase ; aucun mot
+/// de passe n'est ecrit dans le code.
+class StaffLoginScreen extends StatefulWidget {
+  const StaffLoginScreen({super.key});
 
   @override
-  State<AdminLoginScreen> createState() => _AdminLoginScreenState();
+  State<StaffLoginScreen> createState() => _StaffLoginScreenState();
 }
 
-class _AdminLoginScreenState extends State<AdminLoginScreen> {
+class _StaffLoginScreenState extends State<StaffLoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
@@ -46,43 +29,54 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   Future<void> _signIn() async {
+    final state = AppScope.read(context);
     final bad = tr(context, 'badLogin');
-    final notAdmin = tr(context, 'notAdmin');
+    final noRole = pick(context,
+        "Ce compte n'est rattaché ni à la direction ni à une équipe.",
+        'هذا الحساب غير مرتبط بالإدارة أو بفريق.');
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: _email.text.trim(), password: _password.text);
-      if (!await isAdmin(cred.user!)) {
-        await FirebaseAuth.instance.signOut();
-        setState(() {
-          _busy = false;
-          _error = notAdmin;
-        });
-        return;
-      }
-    } on FirebaseException catch (e) {
+      await state.refresh();
+    } on FirebaseException {
       setState(() {
         _busy = false;
-        _error = e.code == 'permission-denied' ? notAdmin : bad;
+        _error = bad;
       });
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AdminHomeScreen()));
+    if (state.role == Role.team || state.role == Role.direction) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    } else {
+      await FirebaseAuth.instance.signOut();
+      setState(() {
+        _busy = false;
+        _error = noRole;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr(context, 'admin'))),
+      appBar: AppBar(
+          title: Text(pick(context, 'Équipes et direction', 'الفرق والإدارة'))),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Image.asset('assets/logo.png', height: 90),
+          Image.asset('assets/icone.png', height: 90),
+          const SizedBox(height: 8),
+          const Text('AMANA NADIF',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy)),
           const SizedBox(height: 24),
           TextField(
               controller: _email,

@@ -1,306 +1,198 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../l10n.dart';
-import '../orders.dart';
+import '../app_state.dart';
+import '../finance.dart';
+import '../models.dart';
 import '../theme.dart';
+import '../ui.dart';
+import 'admin_data.dart';
+import 'admin_money.dart';
+import 'admin_orders.dart';
+import 'admin_settings.dart';
 
-typedef Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
-
-Color statusColor(String s) => switch (s) {
-      'nouvelle' => AppColors.orange,
-      'confirmee' => AppColors.navy,
-      'en_route' => const Color(0xFF2E7BCF),
-      'terminee' => const Color(0xFF2E8B57),
-      _ => AppColors.muted,
-    };
-
-String formatDate(BuildContext context, Object? v) {
-  if (v is! Timestamp) return '—';
-  final d = v.toDate();
-  final l = MaterialLocalizations.of(context);
-  return '${l.formatShortDate(d)} · ${l.formatTimeOfDay(TimeOfDay.fromDateTime(d))}';
-}
-
-/// Espace administration : commandes et devis en temps reel.
-class AdminHomeScreen extends StatelessWidget {
+/// Espace direction : droits complets (verifies aussi dans les regles).
+class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
 
   @override
+  State<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+class _AdminHomeScreenState extends State<AdminHomeScreen> {
+  final data = AdminData();
+  int _section = 0;
+
+  static const _sections = [
+    (Icons.dashboard, 'Tableau de bord'),
+    (Icons.list_alt, 'Commandes et devis'),
+    (Icons.calendar_month, 'Planning'),
+    (Icons.payments, 'Paiements à valider'),
+    (Icons.receipt_long, 'Dépenses'),
+    (Icons.percent, 'Commissions NADIF'),
+    (Icons.people, 'Clients'),
+    (Icons.groups, 'Équipes'),
+    (Icons.location_city, 'Quartiers'),
+    (Icons.design_services, 'Autres services'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    data.start();
+  }
+
+  @override
+  void dispose() {
+    data.dispose();
+    super.dispose();
+  }
+
+  Widget _body() => switch (_section) {
+        0 => DashboardView(data: data),
+        1 => OrdersAdminView(data: data),
+        2 => PlanningView(data: data),
+        3 => PaymentsView(data: data),
+        4 => ExpensesView(data: data),
+        5 => CommissionsView(data: data),
+        6 => ClientsView(data: data),
+        7 => const TeamsView(),
+        8 => const QuartiersView(),
+        _ => const ServicesAdminView(),
+      };
+
+  @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(tr(context, 'admin')),
-          actions: [
-            IconButton(
-              tooltip: tr(context, 'signOut'),
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await FirebaseAuth.instance.signOut();
-                if (context.mounted) Navigator.of(context).pop();
+    final state = AppScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(_sections[_section].$2)),
+      drawer: Drawer(
+        child: ListView(children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(color: AppColors.white),
+            child: Column(children: [
+              Image.asset('assets/icone.png', height: 70),
+              const SizedBox(height: 6),
+              const Text('AMANA NADIF · Direction',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.navy)),
+            ]),
+          ),
+          for (var i = 0; i < _sections.length; i++)
+            ListTile(
+              leading: Icon(_sections[i].$1,
+                  color: i == _section ? AppColors.orange : AppColors.navy),
+              title: Text(_sections[i].$2),
+              selected: i == _section,
+              onTap: () {
+                setState(() => _section = i);
+                Navigator.pop(context);
               },
             ),
-          ],
-          bottom: TabBar(
-            labelColor: AppColors.white,
-            unselectedLabelColor: const Color(0xFFC9D4E3),
-            indicatorColor: AppColors.orange,
-            tabs: [
-              Tab(text: tr(context, 'orders')),
-              Tab(text: tr(context, 'quotes')),
-            ],
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Se déconnecter'),
+            onTap: () => state.signOut(),
           ),
-        ),
-        body: const TabBarView(children: [
-          _OrderList(collection: 'commandes'),
-          _OrderList(collection: 'devis'),
         ]),
       ),
-    );
-  }
-}
-
-class _OrderList extends StatelessWidget {
-  final String collection;
-  const _OrderList({required this.collection});
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: OrderService.watch(collection),
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return Center(
-              child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('${snap.error}', textAlign: TextAlign.center)));
-        }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final docs = snap.data!.docs;
-        if (docs.isEmpty) {
-          return Center(child: Text(tr(context, 'noOrders')));
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: docs.length,
-          itemBuilder: (context, i) => _OrderCard(doc: docs[i]),
-        );
-      },
-    );
-  }
-}
-
-class _OrderCard extends StatelessWidget {
-  final Doc doc;
-  const _OrderCard({required this.doc});
-
-  @override
-  Widget build(BuildContext context) {
-    final d = doc.data();
-    final statut = (d['statut'] ?? 'nouvelle') as String;
-    final title = (d['service'] ?? d['type'] ?? '') as String;
-    final total = d['total'];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => OrderDetailScreen(ref: doc.reference))),
-        title: Text(title,
-            style: const TextStyle(
-                fontWeight: FontWeight.w700, color: AppColors.navy)),
-        subtitle: Text(
-            '${d['nom'] ?? '—'} · ${d['telephone'] ?? ''}\n${formatDate(context, d['creeLe'])}'),
-        isThreeLine: true,
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (total is int)
-              Text(formatPrice(total),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            _StatusChip(statut: statut),
-          ],
-        ),
+      body: ListenableBuilder(
+        listenable: data,
+        builder: (context, _) {
+          if (data.error != null && !data.loaded) {
+            return Center(
+                child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Erreur de chargement : ${data.error}')));
+          }
+          if (!data.loaded) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _body();
+        },
       ),
     );
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  final String statut;
-  const _StatusChip({required this.statut});
+class DashboardView extends StatefulWidget {
+  final AdminData data;
+  const DashboardView({super.key, required this.data});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-            color: statusColor(statut),
-            borderRadius: BorderRadius.circular(8)),
-        child: Text(tr(context, 'st_$statut'),
-            style: const TextStyle(
-                color: AppColors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700)),
-      );
+  State<DashboardView> createState() => _DashboardViewState();
 }
 
-/// Detail d'une commande ou d'un devis, avec appel, itineraire et statut.
-class OrderDetailScreen extends StatelessWidget {
-  final DocumentReference<Map<String, dynamic>> ref;
-  const OrderDetailScreen({super.key, required this.ref});
-
-  Future<void> _open(BuildContext context, Uri uri) async {
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
-        context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(uri.toString())));
-    }
-  }
+class _DashboardViewState extends State<DashboardView> {
+  final f = Filters();
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: ref.snapshots(),
-      builder: (context, snap) {
-        final d = snap.data?.data();
-        if (d == null) {
-          return Scaffold(
-              appBar: AppBar(),
-              body: const Center(child: CircularProgressIndicator()));
-        }
-        final statut = (d['statut'] ?? 'nouvelle') as String;
-        final pos = d['position'] as Map<String, dynamic>?;
-        final phone = (d['telephone'] ?? '') as String;
-        final lines = (d['lignes'] as List?) ?? const [];
-        Widget row(String label, String value) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
-                    width: 120,
-                    child: Text(label,
-                        style: const TextStyle(color: AppColors.muted))),
-                Expanded(
-                    child: Text(value,
-                        style: const TextStyle(fontWeight: FontWeight.w600))),
-              ]),
-            );
-        return Scaffold(
-          appBar: AppBar(title: Text((d['service'] ?? d['type'] ?? '') as String)),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(children: [
-                    row(tr(context, 'client'), '${d['nom'] ?? '—'}'),
-                    row(tr(context, 'phone'), phone.isEmpty ? '—' : phone),
-                    row(tr(context, 'createdAt'), formatDate(context, d['creeLe'])),
-                    if (d['dateIntervention'] != null)
-                      row(tr(context, 'date'),
-                          formatDate(context, d['dateIntervention'])),
-                    if (d['paiement'] != null)
-                      row(tr(context, 'payment'), '${d['paiement']}'),
-                    if ((d['repere'] ?? '').toString().isNotEmpty)
-                      row(pick(context, 'Repère', 'علامة'), '${d['repere']}'),
-                    if ((d['description'] ?? '').toString().isNotEmpty)
-                      row(tr(context, 'description'), '${d['description']}'),
-                    if (pos != null)
-                      row(pick(context, 'Position', 'الموقع'),
-                          '${pos['lat']}, ${pos['lng']}'),
-                  ]),
-                ),
-              ),
-              if (lines.isNotEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(children: [
-                      for (final l in lines.cast<Map<String, dynamic>>())
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(children: [
-                            Expanded(
-                                child: Text((l['quantite'] ?? 1) > 1
-                                    ? '${l['quantite']} × ${l['libelle']}'
-                                    : '${l['libelle']}')),
-                            Text(formatPrice(
-                                ((l['quantite'] ?? 1) as int) *
-                                    ((l['prixUnitaire'] ?? 0) as int))),
-                          ]),
-                        ),
-                      const Divider(),
-                      Row(children: [
-                        Expanded(
-                            child: Text(tr(context, 'total'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700))),
-                        Text(formatPrice((d['total'] ?? 0) as int),
-                            style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy)),
-                      ]),
-                    ]),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.navy),
-                    onPressed: phone.isEmpty
-                        ? null
-                        : () => _open(context, Uri(scheme: 'tel', path: phone)),
-                    icon: const Icon(Icons.phone),
-                    label: Text(tr(context, 'call')),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: pos == null
-                        ? null
-                        : () => _open(context,
-                            Uri.parse('${pos['itineraire']}')),
-                    icon: const Icon(Icons.directions),
-                    label: Text(tr(context, 'route')),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 20),
-              Text(tr(context, 'status'),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in orderStatuses)
-                    ChoiceChip(
-                      label: Text(tr(context, 'st_$s')),
-                      selected: statut == s,
-                      selectedColor: statusColor(s),
-                      labelStyle: TextStyle(
-                          color: statut == s ? AppColors.white : AppColors.navy,
-                          fontWeight: FontWeight.w700),
-                      onSelected: (_) => OrderService.setStatus(ref, s),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    final orders = [
+      for (final o in widget.data.orderMaps)
+        if (f.matchOrder(o)) o
+    ];
+    final payments = [
+      for (final p in widget.data.payments)
+        if (f.inPeriod(asDate(p['creeLe'])) &&
+            (f.team == null || p['equipe'] == f.team))
+          p.data()
+    ];
+    final expenses = [
+      for (final e in widget.data.expenses)
+        if (f.inPeriod(asDate(e['date'])) &&
+            (f.team == null || e['equipe'] == f.team))
+          e.data()
+    ];
+    final s = summarize(orders: orders, payments: payments, expenses: expenses);
+    final pendingAll = widget.data.payments
+        .where((p) => p['statut'] == 'declare')
+        .length;
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      FilterBar(f: f, onChanged: () => setState(() {})),
+      const SizedBox(height: 8),
+      Wrap(children: [
+        StatTile('Commandes', '${orders.length}'),
+        StatTile('Nouvelles', '${s.count('nouvelle') + s.count('attente_affectation')}',
+            color: AppColors.orange),
+        StatTile('En cours',
+            '${s.count('affectee') + s.count('acceptee') + s.count('en_route') + s.count('arrivee') + s.count('en_cours')}'),
+        StatTile('Terminées', '${s.count('terminee')}',
+            color: const Color(0xFF2E7D4F)),
+        StatTile('Annulées', '${s.count('annulee')}', color: AppColors.muted),
+        StatTile('Montant facturé', money(s.billed)),
+        StatTile('Encaissé (validé)', money(s.collected),
+            color: const Color(0xFF2E7D4F)),
+        StatTile('Reste à encaisser', money(s.balance), color: AppColors.orange),
+        StatTile('Paiements à valider', '$pendingAll', color: AppColors.orange),
+        StatTile('Réductions auto', money(s.discounts)),
+        StatTile('Commissions 6 %', money(s.commissions)),
+        StatTile('Pauses 500 F', money(s.breaks)),
+        StatTile('Dépenses', money(s.expenses)),
+        StatTile('Après charges suivies', money(s.remaining)),
+      ]),
+      const Padding(
+        padding: EdgeInsets.all(6),
+        child: Text(
+            '« Après charges suivies » = facturé − commissions − pauses − dépenses saisies. '
+            "Ce n'est pas un bénéfice comptable : salaires et autres frais ne sont pas inclus.",
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+      ),
+      sectionTitle('Par statut'),
+      for (final st in orderStatuses)
+        if (s.count(st) > 0)
+          ListTile(
+              dense: true,
+              leading: StatusChip(st),
+              trailing: Text('${s.count(st)}')),
+      sectionTitle('Par équipe'),
+      for (final t in teams)
+        ListTile(
+          dense: true,
+          title: Text('Équipe $t'),
+          trailing: Text(
+              '${s.byTeam[t]?['missions'] ?? 0} missions · ${s.byTeam[t]?['terminee'] ?? 0} terminées'),
+        ),
+    ]);
   }
 }

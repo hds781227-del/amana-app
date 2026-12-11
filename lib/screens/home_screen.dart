@@ -1,16 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../admin/admin_login.dart';
 import '../app_state.dart';
+import '../catalog.dart';
 import '../l10n.dart';
 import '../location.dart';
+import '../models.dart';
 import '../theme.dart';
+import '../ui.dart';
 import 'auto_screen.dart';
-import 'chantier_screen.dart';
 import 'gps_screen.dart';
+import 'my_orders_screen.dart';
 import 'nadif_screen.dart';
+import 'other_services_screen.dart';
+import 'register_screen.dart';
 
-/// Accueil client : position detectee + les quatre univers de services.
+/// Accueil client : position, quatre categories, contact.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -33,9 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ClientLocation? loc;
     try {
       loc = await detectLocation();
-    } catch (_) {
-      loc = null;
-    }
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _location = loc;
@@ -43,72 +45,92 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _open(Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-  }
+  void _open(Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
-  void _showSettings() {
-    final state = AppScope.of(context);
+  void _settings() {
+    final state = AppScope.read(context);
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
               title: Text(tr(context, 'language'),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            for (final (code, label) in const [
-              ('fr', 'Français'),
-              ('ar', 'العربية')
-            ])
-              ListTile(
-                title: Text(label),
-                trailing: state.lang == code
-                    ? const Icon(Icons.check, color: AppColors.orange)
-                    : null,
-                onTap: () {
-                  state.setLanguage(code);
-                  Navigator.pop(ctx);
-                },
-              ),
-            const Divider(),
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
+          for (final (code, label) in const [('fr', 'Français'), ('ar', 'العربية')])
             ListTile(
-              leading: const Icon(Icons.admin_panel_settings_outlined,
-                  color: AppColors.navy),
-              title: Text(tr(context, 'admin')),
+              title: Text(label),
+              trailing: state.lang == code
+                  ? const Icon(Icons.check, color: AppColors.orange)
+                  : null,
               onTap: () {
+                state.setLanguage(code);
                 Navigator.pop(ctx);
-                openAdmin(context);
               },
             ),
-          ],
-        ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(pick(context, 'Mon profil', 'ملفي')),
+            onTap: () {
+              Navigator.pop(ctx);
+              _open(const RegisterScreen(edit: true));
+            },
+          ),
+        ]),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final client = state.client ?? const {};
     final loc = _location;
+    Widget cat(Category c, IconData icon, Color color, String sub, Widget screen) =>
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(12),
+            onTap: () => _open(screen),
+            leading: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                  color: color, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: AppColors.white, size: 28),
+            ),
+            title: Text(L(context, categoryLabels[c]!),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: AppColors.navy)),
+            subtitle: Text(sub),
+            trailing: const Icon(Icons.chevron_right),
+          ),
+        );
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 96,
-        title: Text(tr(context, 'homeTitle'),
-            maxLines: 2,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        title: const Text('AMANA NADIF',
+            style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
           IconButton(
-            tooltip: tr(context, 'settings'),
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: _showSettings,
-          ),
+              tooltip: pick(context, 'Mes commandes', 'طلباتي'),
+              icon: const Icon(Icons.receipt_long),
+              onPressed: () => _open(const MyOrdersScreen())),
+          IconButton(
+              tooltip: tr(context, 'settings'),
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: _settings),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text(pick(context, 'Bonjour ${client['nom'] ?? ''}', 'مرحبًا ${client['nom'] ?? ''}'),
+              style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy)),
+          const SizedBox(height: 8),
           Card(
             child: ListTile(
               leading: const Icon(Icons.my_location, color: AppColors.orange),
@@ -116,17 +138,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 _locating
                     ? tr(context, 'locating')
                     : loc == null
-                        ? tr(context, 'locationOff')
+                        ? pick(context,
+                            'Position non disponible : vous pourrez saisir votre adresse',
+                            'الموقع غير متاح: يمكنك إدخال عنوانك')
                         : tr(context, 'yourPosition'),
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
-              subtitle: loc == null
-                  ? null
-                  : Text(loc.toString(),
-                      style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy)),
+              subtitle: Text('${client['quartier'] ?? ''}, $defaultCity',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.navy)),
               trailing: _locating
                   ? const SizedBox(
                       width: 20,
@@ -138,43 +158,41 @@ class _HomeScreenState extends State<HomeScreen> {
                       onPressed: _locate),
             ),
           ),
-          const SizedBox(height: 20),
-          Text(tr(context, 'ourServices'),
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy)),
-          const SizedBox(height: 10),
-          _ServiceCard(
-            icon: Icons.directions_car,
-            color: AppColors.navy,
-            title: 'Auto detailing',
-            subtitle: pick(context, 'Intérieur, extérieur, moteur, châssis',
-                'داخلي، خارجي، محرك، هيكل'),
-            onTap: () => _open(AutoScreen(location: loc)),
-          ),
-          _ServiceCard(
-            icon: Icons.weekend,
-            color: AppColors.orange,
-            title: 'Amana Nadif',
-            subtitle: pick(context, 'Canapés, matelas, salle à manger, tapis',
-                'كنب، مراتب، طاولة طعام، سجاد'),
-            onTap: () => _open(NadifScreen(location: loc)),
-          ),
-          _ServiceCard(
-            icon: Icons.apartment,
-            color: AppColors.muted,
-            title: pick(context, 'Nettoyage de chantier', 'تنظيف الورشات'),
-            subtitle: tr(context, 'onQuote'),
-            onTap: () => _open(ChantierScreen(location: loc)),
-          ),
-          _ServiceCard(
-            icon: Icons.gps_fixed,
-            color: AppColors.navy,
-            title: pick(context, 'Installation GPS', 'تركيب GPS'),
-            subtitle: pick(context, 'Voiture et moto', 'سيارة ودراجة نارية'),
-            onTap: () => _open(GpsScreen(location: loc)),
-          ),
+          sectionTitle(tr(context, 'ourServices')),
+          cat(Category.nadif, Icons.weekend, AppColors.orange,
+              pick(context, 'Canapés, salle à manger, matelas, tapis, après chantier',
+                  'كنب، طاولة طعام، مراتب، سجاد، بعد البناء'),
+              NadifScreen(location: loc)),
+          cat(Category.auto, Icons.directions_car, AppColors.navy,
+              pick(context, 'Réduction dès 2 prestations', 'خصم ابتداءً من خدمتين'),
+              AutoScreen(location: loc)),
+          cat(Category.gps, Icons.gps_fixed, AppColors.navy,
+              pick(context, 'GPS, caméras, diagnostic', 'GPS، كاميرات، تشخيص'),
+              GpsScreen(location: loc)),
+          cat(Category.autres, Icons.more_horiz, AppColors.muted,
+              pick(context, 'Autres services de l\'entreprise', 'خدمات أخرى للشركة'),
+              OtherServicesScreen(location: loc)),
+          sectionTitle(pick(context, 'Nous contacter', 'اتصل بنا')),
+          Row(children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.navy),
+                onPressed: () => callPhone(context, companyPhones.first),
+                icon: const Icon(Icons.phone),
+                label: Text(tr(context, 'call')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF25D366)),
+                onPressed: () => openWhatsApp(context, companyWhatsApp),
+                icon: const Icon(Icons.chat),
+                label: const Text('WhatsApp'),
+              ),
+            ),
+          ]),
           const SizedBox(height: 16),
           Center(
             child: Text(tr(context, 'slogan'),
@@ -184,43 +202,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontStyle: FontStyle.italic)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ServiceCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  const _ServiceCard(
-      {required this.icon,
-      required this.color,
-      required this.title,
-      required this.subtitle,
-      required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        onTap: onTap,
-        leading: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-              color: color, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: AppColors.white, size: 28),
-        ),
-        title: Text(title,
-            style: const TextStyle(
-                fontWeight: FontWeight.w700, color: AppColors.navy)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }

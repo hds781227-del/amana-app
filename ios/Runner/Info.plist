@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>TAP-PAUL AMANA</string>
+	<string>AMANA NADIF</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -65,6 +65,16 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>L'appareil photo permet d'ajouter des photos avant et après l'intervention.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>La galerie permet d'ajouter des photos avant et après l'intervention.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>whatsapp</string>
+		<string>https</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Votre position permet d'envoyer notre équipe à la bonne adresse.</string>

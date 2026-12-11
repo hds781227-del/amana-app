@@ -1,67 +1,204 @@
 rules_version = '2';
 
-// Regles de securite Firestore pour l'appli ETS TAP-PAUL AMANA.
-// A coller dans la console Firebase : Firestore > Regles > Publier.
-// Les clients peuvent seulement CREER une commande ou une demande de devis.
-// Les administrateurs (document admins/{uid}) lisent tout et changent le
-// statut. Personne ne supprime depuis l'appli.
+// Regles de securite Firestore - AMANA NADIF (ETS TAP-PAUL AMANA).
+// A coller dans la console Firebase : Firestore Database > Regles > Publier.
+//
+// Roles (documents crees uniquement par la direction ou dans la console) :
+//   admins/{uid}         -> direction : droits complets
+//   comptesEquipe/{uid}  -> compte partage d'une equipe {equipe: 'A'..'D'}
+//   clients/{uid}        -> client (connexion anonyme, sans SMS)
+// Un client ne voit que ses commandes, une equipe que les missions de son
+// equipe. Personne ne supprime de commande depuis l'appli.
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+
     function isAdmin() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isTeamAccount() {
+      return signedIn() && exists(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid));
+    }
+    function myTeam() {
+      return get(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid)).data.equipe;
+    }
+    function isClient() {
+      return signedIn() && exists(/databases/$(database)/documents/clients/$(request.auth.uid));
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function shortText(v, max) { return v is string && v.size() <= max; }
+
+    // ------------------------------------------------------------ Clients
+    match /clients/{clientId} {
+      allow read: if isAdmin() || (signedIn() && uid() == clientId);
+      allow create, update: if signedIn() && uid() == clientId
+        && request.resource.data.keys().hasOnly(
+             ['nom', 'telephone', 'quartier', 'quartierId', 'ville', 'creeLe', 'majLe'])
+        && shortText(request.resource.data.nom, 100)
+        && request.resource.data.nom.size() >= 3
+        && shortText(request.resource.data.telephone, 30)
+        && request.resource.data.telephone.size() >= 8
+        && shortText(request.resource.data.quartier, 100)
+        && request.resource.data.quartier.size() >= 2;
+      allow update: if isAdmin();
+      allow delete: if false;
     }
 
-    // Seul le changement de statut est permis aux administrateurs.
-    function statusOnly() {
-      return request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['statut', 'majLe'])
-        && request.resource.data.statut in
-          ['nouvelle', 'confirmee', 'en_route', 'terminee', 'annulee'];
+    // ---------------------------------------------------------- Quartiers
+    match /quartiers/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /quartiersSignales/{id} {
+      allow create: if signedIn()
+        && request.resource.data.clientId == uid()
+        && request.resource.data.traite == false
+        && shortText(request.resource.data.nom, 100);
+      allow read, update, delete: if isAdmin();
     }
 
-    function validPosition(d) {
-      return d.position == null
-        || (d.position.lat is number && d.position.lng is number);
+    // ---------------------------------------------------------- Commandes
+    function validNewOrder(d, id) {
+      return d.numero == id
+        && d.clientId == uid()
+        && d.statut == 'nouvelle'
+        && d.equipe == null
+        && d.agentNom == null
+        && d.agentsIntervenants.size() == 0
+        && d.montantPaye == 0
+        && d.statutPaiement == 'non_paye'
+        && d.montantDevis == null
+        && d.categorie in ['nadif', 'auto', 'gps', 'autres']
+        && d['service'] is string
+        && shortText(d.nom, 100)
+        && shortText(d.telephone, 30)
+        && shortText(d.quartier, 100)
+        && d.lignes is list && d.lignes.size() <= 40
+        && d.surDevis is bool
+        && (d.surDevis || d.lignes.size() > 0)
+        && d.sousTotal is int && d.sousTotal >= 0
+        && d.reduction is int && d.reduction >= 0
+        && d.total is int && d.total == d.sousTotal - d.reduction
+        // Reduction multi-prestations : auto detailing uniquement.
+        && (d.reductionPct == 0
+            || (d.categorie == 'auto' && d.reductionPct in [6, 10, 15]))
+        && d.paiementMode in ['especes', 'airtel', 'moov', 'autre']
+        && (d.position == null
+            || (d.position.lat is number && d.position.lng is number))
+        && d.creeLe == request.time;
+    }
+
+    // Transitions permises a une equipe (acceptation puis terrain).
+    function teamTransition(before, after) {
+      return (before == 'affectee' && after == 'acceptee')
+        || (before == 'acceptee' && after == 'en_route')
+        || (before == 'en_route' && after == 'arrivee')
+        || (before == 'arrivee' && after == 'en_cours')
+        || (before == 'en_cours' && after == 'terminee')
+        || (before == after && before != 'affectee'
+            && before != 'terminee' && before != 'annulee');
+    }
+
+    function teamUpdate() {
+      return isTeamAccount()
+        && resource.data.equipe == myTeam()
+        && request.resource.data.equipe == resource.data.equipe
+        && changed().hasOnly(['statut', 'majLe', 'agentNom', 'accepteeLe',
+             'termineeLe', 'agentsIntervenants', 'observations'])
+        && teamTransition(resource.data.statut, request.resource.data.statut)
+        // Le nom de l'agent n'est pose qu'a l'acceptation.
+        && (!changed().hasAny(['agentNom'])
+            || (resource.data.statut == 'affectee'
+                && shortText(request.resource.data.agentNom, 100)));
+    }
+
+    function canSeeOrder(o) {
+      return isAdmin()
+        || (signedIn() && o.clientId == uid())
+        || (isTeamAccount() && o.equipe == myTeam());
     }
 
     match /commandes/{id} {
-      allow create: if request.resource.data.statut == 'nouvelle'
-        && request.resource.data['service'] is string
-        && request.resource.data.nom is string
-        && request.resource.data.nom.size() <= 100
-        && request.resource.data.telephone is string
-        && request.resource.data.telephone.size() <= 30
-        && request.resource.data.lignes is list
-        && request.resource.data.lignes.size() > 0
-        && request.resource.data.lignes.size() <= 30
-        && request.resource.data.total is int
-        && request.resource.data.paiement in ['especes', 'airtel', 'moov']
-        && request.resource.data.creeLe == request.time
-        && validPosition(request.resource.data);
-      allow read: if isAdmin();
-      allow update: if isAdmin() && statusOnly();
+      allow create: if isClient() && validNewOrder(request.resource.data, id);
+      allow read: if canSeeOrder(resource.data);
+      allow update: if isAdmin() || teamUpdate();
+      allow delete: if false;
+
+      // Historique : ecrit en meme temps que la commande ou l'action.
+      match /journal/{e} {
+        allow read: if canSeeOrder(get(/databases/$(database)/documents/commandes/$(id)).data);
+        allow create: if signedIn()
+          && request.resource.data.uid == uid()
+          && canSeeOrder(getAfter(/databases/$(database)/documents/commandes/$(id)).data);
+        allow update, delete: if false;
+      }
+
+      // Photos facultatives (compressees), par l'equipe ou la direction.
+      match /photos/{p} {
+        allow read: if canSeeOrder(get(/databases/$(database)/documents/commandes/$(id)).data);
+        allow create: if isAdmin()
+          || (isTeamAccount()
+              && get(/databases/$(database)/documents/commandes/$(id)).data.equipe == myTeam()
+              && request.resource.data.type in ['avant', 'apres']
+              && request.resource.data.data is string);
+        allow delete: if isAdmin();
+        allow update: if false;
+      }
+    }
+
+    // ---------------------------------------------------------- Paiements
+    // Declares par l'agent, valides (ou refuses) par la direction seulement.
+    match /paiements/{id} {
+      allow create: if isAdmin()
+        || (isTeamAccount()
+            && request.resource.data.equipe == myTeam()
+            && request.resource.data.uid == uid()
+            && request.resource.data.statut == 'declare'
+            && request.resource.data.montant is int
+            && request.resource.data.montant > 0
+            && get(/databases/$(database)/documents/commandes/$(request.resource.data.commandeId))
+                 .data.equipe == myTeam());
+      allow read: if isAdmin()
+        || (isTeamAccount() && resource.data.equipe == myTeam());
+      allow update: if isAdmin();
       allow delete: if false;
     }
 
-    match /devis/{id} {
-      allow create: if request.resource.data.statut == 'nouvelle'
-        && request.resource.data.nom is string
-        && request.resource.data.nom.size() <= 100
-        && request.resource.data.telephone is string
-        && request.resource.data.telephone.size() <= 30
-        && request.resource.data.description.size() <= 2000
-        && request.resource.data.creeLe == request.time
-        && validPosition(request.resource.data);
-      allow read: if isAdmin();
-      allow update: if isAdmin() && statusOnly();
-      allow delete: if false;
+    // ----------------------------------------------------------- Depenses
+    match /depenses/{id} {
+      allow create: if isAdmin()
+        || (isTeamAccount()
+            && request.resource.data.equipe == myTeam()
+            && request.resource.data.uid == uid()
+            && request.resource.data.montant is int
+            && request.resource.data.montant > 0);
+      allow read, update, delete: if isAdmin();
     }
 
-    // Un document admins/{uid} par administrateur, cree dans la console.
-    match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+    // ------------------------------------------------- Autres services
+    match /services/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------ Equipes
+    match /equipes/{team} {
+      allow read: if isAdmin() || (isTeamAccount() && myTeam() == team);
+      allow write: if isAdmin();
+    }
+    match /comptesEquipe/{accountId} {
+      allow read: if isAdmin() || (signedIn() && uid() == accountId);
+      allow write: if isAdmin();
+    }
+
+    // Un document admins/{uid} par membre de la direction, cree dans la
+    // console Firebase. Jamais modifiable depuis l'appli.
+    match /admins/{adminId} {
+      allow read: if signedIn() && uid() == adminId;
       allow write: if false;
     }
 

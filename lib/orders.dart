@@ -1,38 +1,27 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'catalog.dart';
 import 'location.dart';
+import 'models.dart';
 
 /// Resultat d'un envoi.
 /// [sent] : le serveur a confirme. [queued] : enregistre sur le telephone,
 /// Firestore l'enverra automatiquement des que la connexion revient.
 enum SendStatus { sent, queued }
 
-/// Statuts possibles d'une commande ou d'un devis, dans l'ordre.
-const orderStatuses = ['nouvelle', 'confirmee', 'en_route', 'terminee', 'annulee'];
-
-/// Enregistre les commandes et demandes de devis dans Firestore.
-/// Collections : `commandes` et `devis` (lecture reservee aux administrateurs).
+/// Acces aux commandes, paiements, depenses et photos dans Firestore.
 class OrderService {
   static final _db = FirebaseFirestore.instance;
-
-  /// Sur un reseau lent, la confirmation peut tarder : on n'affiche pas
-  /// d'erreur, la commande reste en file d'attente et part toute seule.
+  static CollectionReference<Map<String, dynamic>> get orders =>
+      _db.collection('commandes');
   static const _ackWait = Duration(seconds: 45);
+  static final _rand = Random();
 
-  static Map<String, dynamic>? _position(ClientLocation? loc) => loc == null
-      ? null
-      : {
-          'lat': loc.latitude,
-          'lng': loc.longitude,
-          'itineraire': loc.mapsUrl,
-        };
-
-  static Future<SendStatus> _write(
-      String collection, Map<String, dynamic> data) async {
-    final write = _db.collection(collection).doc().set(data);
+  static Future<SendStatus> _await(Future<void> write) async {
     try {
       await write.timeout(_ackWait);
       return SendStatus.sent;
@@ -41,64 +30,287 @@ class OrderService {
     }
   }
 
-  static Future<SendStatus> sendOrder({
+  static Map<String, dynamic>? position(ClientLocation? loc) => loc == null
+      ? null
+      : {'lat': loc.latitude, 'lng': loc.longitude};
+
+  /// Ajoute une entree au journal de la commande (tracabilite).
+  static void _log(WriteBatch b, DocumentReference ref, String action,
+      {String? by, String? role}) {
+    b.set(ref.collection('journal').doc(), {
+      'action': action,
+      'par': by ?? '',
+      'role': role ?? '',
+      'uid': FirebaseAuth.instance.currentUser?.uid,
+      'le': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Cree une commande (ou une demande de devis si [quote]).
+  static Future<(SendStatus, String)> create({
+    required Map<String, dynamic> client,
+    required Category category,
     required String service,
     required List<OrderLine> lines,
-    required DateTime date,
-    required String name,
-    required String phone,
+    required bool quote,
+    Map<String, dynamic> details = const {},
+    DateTime? date,
+    required String quartier,
+    String? quartierId,
+    required String address,
     required String landmark,
     required String payment,
     required ClientLocation? location,
     required String langue,
   }) {
-    return _write('commandes', {
-      'service': service,
-      'nom': name,
-      'telephone': phone,
-      'lignes': [
-        for (final l in lines)
-          {'libelle': l.label, 'quantite': l.quantity, 'prixUnitaire': l.unitPrice}
-      ],
-      'total': lines.fold<int>(0, (s, l) => s + l.total),
-      'dateIntervention': Timestamp.fromDate(date),
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final numero = makeOrderNumber(DateTime.now(), _rand.nextInt(10000));
+    final pricing = Pricing.of(category, lines);
+    final ref = orders.doc(numero);
+    final b = _db.batch();
+    b.set(ref, {
+      'numero': numero,
+      'clientId': uid,
+      'nom': client['nom'],
+      'telephone': client['telephone'],
+      'ville': client['ville'] ?? defaultCity,
+      'quartier': quartier,
+      'quartierId': quartierId,
+      'adresse': address,
       'repere': landmark,
-      'paiement': payment,
-      'position': _position(location),
-      'langue': langue,
+      'position': position(location),
+      'categorie': categoryCodes[category],
+      'service': service,
+      'lignes': [for (final l in lines) l.toMap()],
+      'sousTotal': pricing.subtotal,
+      'reductionPct': pricing.discountPercent,
+      'reduction': pricing.discount,
+      'total': pricing.total,
+      'surDevis': quote,
+      'montantDevis': null,
+      'details': details,
+      'dateIntervention': date == null ? null : Timestamp.fromDate(date),
+      'paiementMode': payment,
+      'montantPaye': 0,
+      'statutPaiement': 'non_paye',
       'statut': 'nouvelle',
+      'equipe': null,
+      'agentNom': null,
+      'agentsIntervenants': <String>[],
+      'observations': '',
+      'langue': langue,
+      'creeLe': FieldValue.serverTimestamp(),
+      'majLe': FieldValue.serverTimestamp(),
+    });
+    _log(b, ref, quote ? 'Demande de devis créée' : 'Commande créée',
+        by: '${client['nom']}', role: 'client');
+    return _await(b.commit()).then((s) => (s, numero));
+  }
+
+  // ----------------------------------------------------------- Lectures
+
+  static Stream<List<Doc>> forClient(String uid) => orders
+      .where('clientId', isEqualTo: uid)
+      .snapshots()
+      .map((s) => _sorted(s.docs));
+
+  static Stream<List<Doc>> forTeam(String team) => orders
+      .where('equipe', isEqualTo: team)
+      .snapshots()
+      .map((s) => _sorted(s.docs, byDate: true));
+
+  static Stream<List<Doc>> all({int limit = 1000}) => orders
+      .orderBy('creeLe', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((s) => s.docs);
+
+  static List<Doc> _sorted(List<Doc> docs, {bool byDate = false}) {
+    int key(Doc d) {
+      final v = d.data()[byDate ? 'dateIntervention' : 'creeLe'];
+      return v is Timestamp ? v.millisecondsSinceEpoch : 1 << 62;
+    }
+
+    return [...docs]..sort((a, b) =>
+        byDate ? key(a).compareTo(key(b)) : key(b).compareTo(key(a)));
+  }
+
+  // --------------------------------------------------- Actions equipe
+
+  /// Acceptation atomique : une seule personne peut prendre la mission.
+  /// Echoue si la mission n'est plus au statut "affectee" pour l'equipe.
+  static Future<bool> accept(DocumentReference<Map<String, dynamic>> ref,
+      String team, String agent) async {
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final d = snap.data();
+        if (d == null || d['statut'] != 'affectee' || d['equipe'] != team) {
+          throw StateError('deja prise');
+        }
+        tx.update(ref, {
+          'statut': 'acceptee',
+          'agentNom': agent,
+          'accepteeLe': FieldValue.serverTimestamp(),
+          'majLe': FieldValue.serverTimestamp(),
+        });
+        tx.set(ref.collection('journal').doc(), {
+          'action': 'Mission acceptée par $agent (équipe $team)',
+          'par': agent,
+          'role': 'equipe',
+          'uid': FirebaseAuth.instance.currentUser?.uid,
+          'le': FieldValue.serverTimestamp(),
+        });
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Changement de statut par l'equipe (en route, arrivee, en cours, terminee).
+  static Future<void> teamStatus(DocumentReference<Map<String, dynamic>> ref,
+      {required String status,
+      required String by,
+      List<String>? agents,
+      String? observations}) {
+    final b = _db.batch();
+    b.update(ref, {
+      'statut': status,
+      'majLe': FieldValue.serverTimestamp(),
+      if (status == 'terminee') 'termineeLe': FieldValue.serverTimestamp(),
+      if (agents != null) 'agentsIntervenants': agents,
+      if (observations != null) 'observations': observations,
+    });
+    _log(b, ref, 'Statut : $status', by: by, role: 'equipe');
+    return b.commit();
+  }
+
+  static Future<void> saveObservations(
+      DocumentReference<Map<String, dynamic>> ref, String text, String by) {
+    final b = _db.batch();
+    b.update(ref,
+        {'observations': text, 'majLe': FieldValue.serverTimestamp()});
+    _log(b, ref, 'Observations mises à jour', by: by, role: 'equipe');
+    return b.commit();
+  }
+
+  /// Photo facultative, compressee, stockee dans Firestore (forfait gratuit).
+  static Future<void> addPhoto(DocumentReference<Map<String, dynamic>> ref,
+          {required String kind, required String base64Jpeg, required String by}) =>
+      ref.collection('photos').add({
+        'type': kind,
+        'data': base64Jpeg,
+        'par': by,
+        'equipe': null,
+        'le': FieldValue.serverTimestamp(),
+      });
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> photos(
+          DocumentReference ref) =>
+      ref.collection('photos').snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> journal(
+          DocumentReference ref) =>
+      ref.collection('journal').orderBy('le').snapshots();
+
+  // ------------------------------------------------------- Paiements
+
+  static CollectionReference<Map<String, dynamic>> get payments =>
+      _db.collection('paiements');
+
+  /// L'agent declare un paiement recu. Il reste a valider par la direction.
+  static Future<DocumentReference<Map<String, dynamic>>> declarePayment(
+      {required Map<String, dynamic> order,
+      required String orderId,
+      required int amount,
+      required String mode,
+      required String by,
+      required String team}) {
+    return payments.add({
+      'commandeId': orderId,
+      'numero': order['numero'] ?? orderId,
+      'clientNom': order['nom'],
+      'montant': amount,
+      'mode': mode,
+      'declarePar': by,
+      'equipe': team,
+      'uid': FirebaseAuth.instance.currentUser?.uid,
+      'statut': 'declare',
       'creeLe': FieldValue.serverTimestamp(),
     });
   }
 
-  static Future<SendStatus> sendQuoteRequest({
-    required String type,
-    required String name,
-    required String phone,
-    required String description,
-    required ClientLocation? location,
-    required String langue,
-  }) {
-    return _write('devis', {
-      'type': type,
-      'nom': name,
-      'telephone': phone,
-      'description': description,
-      'position': _position(location),
-      'langue': langue,
-      'statut': 'nouvelle',
-      'creeLe': FieldValue.serverTimestamp(),
+  /// Validation par la direction : met a jour le montant paye et le statut.
+  static Future<void> validatePayment(
+      DocumentReference<Map<String, dynamic>> paymentRef, bool accept) {
+    return _db.runTransaction((tx) async {
+      final p = (await tx.get(paymentRef)).data();
+      if (p == null || p['statut'] != 'declare') return;
+      if (accept) {
+        final oRef = orders.doc(p['commandeId'] as String);
+        final o = (await tx.get(oRef)).data() ?? {};
+        final paid =
+            ((o['montantPaye'] as num?)?.toInt() ?? 0) + (p['montant'] as num).toInt();
+        final due = o['surDevis'] == true
+            ? (o['montantDevis'] as num?)?.toInt() ?? 0
+            : (o['total'] as num?)?.toInt() ?? 0;
+        tx.update(oRef, {
+          'montantPaye': paid,
+          'statutPaiement': paymentStatusFor(due, paid),
+          'paiementMode': p['mode'],
+          'majLe': FieldValue.serverTimestamp(),
+        });
+        tx.set(oRef.collection('journal').doc(), {
+          'action': 'Paiement validé : ${p['montant']} FCFA (${p['mode']})',
+          'par': 'Direction',
+          'role': 'direction',
+          'uid': FirebaseAuth.instance.currentUser?.uid,
+          'le': FieldValue.serverTimestamp(),
+        });
+      }
+      tx.update(paymentRef, {
+        'statut': accept ? 'valide' : 'rejete',
+        'valideLe': FieldValue.serverTimestamp(),
+      });
     });
   }
 
-  /// Flux temps reel pour l'espace administrateur, plus recent en premier.
-  static Stream<QuerySnapshot<Map<String, dynamic>>> watch(String collection) =>
-      _db
-          .collection(collection)
-          .orderBy('creeLe', descending: true)
-          .limit(200)
-          .snapshots();
+  // -------------------------------------------------------- Depenses
 
-  static Future<void> setStatus(DocumentReference ref, String statut) =>
-      ref.update({'statut': statut, 'majLe': FieldValue.serverTimestamp()});
+  static CollectionReference<Map<String, dynamic>> get expenses =>
+      _db.collection('depenses');
+
+  static Future<void> addExpense({
+    required DateTime date,
+    required String kind,
+    required int amount,
+    String? orderId,
+    required String team,
+    required String agent,
+    String note = '',
+  }) =>
+      expenses.add({
+        'date': Timestamp.fromDate(date),
+        'nature': kind,
+        'montant': amount,
+        'commandeId': orderId,
+        'equipe': team,
+        'agentNom': agent,
+        'observation': note,
+        'uid': FirebaseAuth.instance.currentUser?.uid,
+        'creeLe': FieldValue.serverTimestamp(),
+      });
+
+  // -------------------------------------------------- Actions direction
+
+  static Future<void> adminUpdate(DocumentReference<Map<String, dynamic>> ref,
+      Map<String, dynamic> changes, String action) {
+    final b = _db.batch();
+    b.update(ref, {...changes, 'majLe': FieldValue.serverTimestamp()});
+    _log(b, ref, action, by: 'Direction', role: 'direction');
+    return b.commit();
+  }
 }
+
+typedef Doc = QueryDocumentSnapshot<Map<String, dynamic>>;

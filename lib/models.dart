@@ -1,0 +1,85 @@
+import 'catalog.dart';
+
+/// Statuts d'intervention du cahier des charges, dans l'ordre.
+const orderStatuses = [
+  'nouvelle',
+  'attente_affectation',
+  'affectee',
+  'acceptee',
+  'en_route',
+  'arrivee',
+  'en_cours',
+  'terminee',
+  'annulee',
+];
+
+const statusLabels = {
+  'nouvelle': Label('Nouvelle commande', 'طلب جديد'),
+  'attente_affectation': Label("En attente d'affectation", 'بانتظار التعيين'),
+  'affectee': Label('Affectée à une équipe', 'مُسندة إلى فريق'),
+  'acceptee': Label('Acceptée', 'مقبولة'),
+  'en_route': Label('En route', 'في الطريق'),
+  'arrivee': Label('Arrivée chez le client', 'وصل إلى العميل'),
+  'en_cours': Label('Prestation en cours', 'الخدمة جارية'),
+  'terminee': Label('Terminée', 'منتهية'),
+  'annulee': Label('Annulée', 'ملغاة'),
+};
+
+/// Statuts que l'equipe peut donner elle-meme, dans l'ordre du terrain.
+const teamStatusFlow = ['en_route', 'arrivee', 'en_cours', 'terminee'];
+
+/// Commandes encore actives (pour le planning et les doubles reservations).
+const activeStatuses = {
+  'nouvelle',
+  'attente_affectation',
+  'affectee',
+  'acceptee',
+  'en_route',
+  'arrivee',
+  'en_cours',
+};
+
+const teams = ['A', 'B', 'C', 'D'];
+
+const paymentModes = {
+  'especes': Label('Espèces', 'نقدًا'),
+  'airtel': Label('Airtel Money', 'Airtel Money'),
+  'moov': Label('Moov Money', 'Moov Money'),
+  'autre': Label('Autre', 'أخرى'),
+};
+
+const paymentStatusLabels = {
+  'non_paye': Label('Non payé', 'غير مدفوع'),
+  'partiel': Label('Partiellement payé', 'مدفوع جزئيًا'),
+  'paye': Label('Payé', 'مدفوع'),
+};
+
+String paymentStatusFor(int billable, int paid) {
+  if (paid <= 0) return 'non_paye';
+  if (paid < billable) return 'partiel';
+  return 'paye';
+}
+
+const expenseKinds = {
+  'omo': Label('Omo', 'أومو'),
+  'detergent': Label('Détergent liquide', 'منظف سائل'),
+  'produits': Label('Autres produits de nettoyage', 'منتجات تنظيف أخرى'),
+  'carburant_moto': Label('Carburant des motos', 'وقود الدراجات'),
+  'carburant_groupe': Label('Carburant du groupe électrogène', 'وقود المولد'),
+  'autre': Label('Autre dépense', 'مصروف آخر'),
+};
+
+/// Contact de l'entreprise (indicatif +235).
+const companyPhones = ['+23560057978', '+23595153559'];
+const companyWhatsApp = '23560057978';
+
+/// Ville de lancement. Les quartiers portent un champ `ville` pour pouvoir
+/// ajouter d'autres villes plus tard sans changer l'appli.
+const defaultCity = "N'Djamena";
+
+/// Numero lisible et unique de commande : AN-AAMMJJ-XXXX.
+String makeOrderNumber(DateTime now, int random4) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final r = (random4 % 10000).toString().padLeft(4, '0');
+  return 'AN-${two(now.year % 100)}${two(now.month)}${two(now.day)}-$r';
+}
