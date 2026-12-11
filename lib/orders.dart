@@ -179,8 +179,8 @@ class OrderService {
       'statut': status,
       'majLe': FieldValue.serverTimestamp(),
       if (status == 'terminee') 'termineeLe': FieldValue.serverTimestamp(),
-      if (agents != null) 'agentsIntervenants': agents,
-      if (observations != null) 'observations': observations,
+      'agentsIntervenants': ?agents,
+      'observations': ?observations,
     });
     _log(b, ref, 'Statut : $status', by: by, role: 'equipe');
     return b.commit();

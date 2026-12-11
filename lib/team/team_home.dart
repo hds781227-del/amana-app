@@ -38,7 +38,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     final r = await pickNames(context,
         members: members,
         title: pick(context, 'Qui utilise le téléphone ?', 'من يستخدم الهاتف؟'),
-        initial: [if (_agent != null) _agent!]);
+        initial: [?_agent]);
     if (r == null || r.isEmpty) return null;
     final p = await SharedPreferences.getInstance();
     await p.setString(_agentKey, r.first);
@@ -244,7 +244,7 @@ class _MissionScreenState extends State<MissionScreen> {
       });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext _) {
     return StreamBuilder(
       stream: widget.doc.reference.snapshots(),
       builder: (_, snap) {
