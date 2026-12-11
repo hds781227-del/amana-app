@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -26,3 +29,12 @@ jobs:
         with:
           name: amana-app-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publier l'APK dans une release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
+          cp build/app/outputs/flutter-apk/app-release.apk "AMANA-NADIF-$V.apk"
+          gh release create "v$V-build$GITHUB_RUN_NUMBER" "AMANA-NADIF-$V.apk" \
+            --title "AMANA NADIF $V (build $GITHUB_RUN_NUMBER)" \
+            --notes "APK de test Android." --prerelease --target "$GITHUB_SHA"
