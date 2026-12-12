@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../catalog.dart';
+import '../icons.dart';
 import '../models.dart';
 import '../quartiers.dart';
 import '../screens/auto_screen.dart';
@@ -59,7 +60,7 @@ class _PhoneOrderScreenState extends State<PhoneOrderScreen> {
   Widget build(BuildContext context) {
     Widget cat(Category c, IconData icon, Widget screen) => Card(
           child: ListTile(
-            leading: Icon(icon, color: AppColors.orange),
+            leading: ServiceIcon(categoryIcons[c]!),
             title: Text(categoryLabels[c]!.fr,
                 style: const TextStyle(
                     fontWeight: FontWeight.w700, color: AppColors.navy)),

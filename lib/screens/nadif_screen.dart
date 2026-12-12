@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog.dart';
+import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'checkout_screen.dart';
+import 'premises_screen.dart';
 import 'quote_screen.dart';
 import 'total_bar.dart';
 
@@ -90,7 +92,8 @@ class _NadifScreenState extends State<NadifScreen> {
   }
 
   /// Liste deroulante des tailles. Une taille sans prix ouvre le devis.
-  Future<SizeOption?> _pickSize(List<SizeOption> options, String title) =>
+  Future<SizeOption?> _pickSize(
+          List<SizeOption> options, String title, String iconId) =>
       showModalBottomSheet<SizeOption>(
         context: context,
         builder: (c) => SafeArea(
@@ -101,13 +104,14 @@ class _NadifScreenState extends State<NadifScreen> {
                         fontWeight: FontWeight.w700, color: AppColors.navy))),
             for (final o in options)
               ListTile(
+                leading: ServiceIcon.of(iconId, size: 36),
                 title: Text(L(context, o.name)),
+                subtitle: o.detail == null ? null : Text(L(context, o.detail!)),
                 trailing: Text(
                     o.price == null
                         ? tr(context, 'onQuote')
                         : formatPrice(o.price!),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, color: AppColors.orange)),
+                    style: priceStyleSmall),
                 onTap: () => Navigator.pop(c, o),
               ),
           ]),
@@ -115,8 +119,8 @@ class _NadifScreenState extends State<NadifScreen> {
       );
 
   Future<void> _add(List<_SizedItem> list, List<SizeOption> options,
-      String title) async {
-    final o = await _pickSize(options, title);
+      String title, String iconId) async {
+    final o = await _pickSize(options, title, iconId);
     if (o == null || !mounted) return;
     if (o.price == null) {
       Navigator.of(context).push(MaterialPageRoute(
@@ -144,7 +148,7 @@ class _NadifScreenState extends State<NadifScreen> {
       ]);
 
   Widget _sizedCard(List<_SizedItem> list, _SizedItem item, int index,
-      List<SizeOption> options, String title,
+      List<SizeOption> options, String title, String iconId,
       {bool withLabel = false}) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -152,11 +156,15 @@ class _NadifScreenState extends State<NadifScreen> {
         padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
+            ServiceIcon.of(iconId, size: 36),
+            const SizedBox(width: 10),
             Expanded(
               child: InkWell(
                 onTap: () async {
                   final o = await _pickSize(
-                      [for (final x in options) if (x.price != null) x], title);
+                      [for (final x in options) if (x.price != null) x],
+                      title,
+                      iconId);
                   if (o != null) setState(() => item.size = o);
                 },
                 child: Row(children: [
@@ -175,11 +183,14 @@ class _NadifScreenState extends State<NadifScreen> {
               onPressed: () => setState(() => list.removeAt(index)),
             ),
           ]),
+          if (item.size!.detail != null)
+            Text(L(context, item.size!.detail!),
+                style: const TextStyle(color: AppColors.muted)),
           Row(children: [
             Expanded(
               child: Text(
                   '${formatPrice(item.size!.price!)} × ${item.qty} = ${formatPrice(item.size!.price! * item.qty)}',
-                  style: const TextStyle(color: AppColors.muted)),
+                  style: priceStyleSmall),
             ),
             _stepper(item.qty, (v) => setState(() => item.qty = v)),
           ]),
@@ -206,6 +217,8 @@ class _NadifScreenState extends State<NadifScreen> {
         padding: const EdgeInsets.fromLTRB(14, 8, 6, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
+            ServiceIcon.of(r.type.id, size: 36),
+            const SizedBox(width: 10),
             Expanded(
               child: DropdownButton<AreaService>(
                 value: r.type,
@@ -263,13 +276,28 @@ class _NadifScreenState extends State<NadifScreen> {
                   ? '${pick(context, 'Surface', 'المساحة')} : ${r.area} m²  ·  ${formatPrice(r.price)}'
                   : pick(context, 'Saisissez la longueur et la largeur du tapis',
                       'أدخل طول وعرض السجادة'),
-              style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: r.area > 0 ? AppColors.orange : AppColors.muted)),
+              style: r.area > 0
+                  ? priceStyle
+                  : const TextStyle(color: AppColors.muted)),
         ]),
       ),
     );
   }
+
+  Widget _section(String iconId, String title) => Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 8),
+        child: Row(children: [
+          ServiceIcon.of(iconId, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy)),
+          ),
+        ]),
+      );
 
   Widget _addButton(String label, VoidCallback onTap) => Align(
         alignment: AlignmentDirectional.centerStart,
@@ -283,53 +311,75 @@ class _NadifScreenState extends State<NadifScreen> {
   @override
   Widget build(BuildContext context) {
     final pricing = Pricing.of(Category.nadif, _lines);
-    final sofaTitle = pick(context, 'Taille du canapé', 'حجم الكنبة');
+    final sofaTitle =
+        pick(context, 'Nombre de pièces du salon', 'عدد قطع الصالون');
     final mattressTitle = pick(context, 'Taille du matelas', 'حجم المرتبة');
     return Scaffold(
       appBar: AppBar(title: Text(L(context, categoryLabels[Category.nadif]!))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          sectionTitle(pick(context, 'Canapés (salons)', 'الكنب (الصالونات)')),
+          _section('canape',
+              pick(context, 'Nettoyage des salons (canapés)', 'تنظيف الصالونات (الكنب)')),
           for (var i = 0; i < _sofas.length; i++)
-            _sizedCard(_sofas, _sofas[i], i, sofaSizes, sofaTitle,
+            _sizedCard(_sofas, _sofas[i], i, sofaSizes, sofaTitle, 'canape',
                 withLabel: true),
           _addButton(
               _sofas.isEmpty
-                  ? pick(context, 'Choisir un canapé', 'اختيار كنبة')
+                  ? pick(context, 'Choisir un salon', 'اختيار صالون')
                   : pick(context, 'Ajouter un autre salon', 'إضافة صالون آخر'),
-              () => _add(_sofas, sofaSizes, sofaTitle)),
-          sectionTitle(pick(context, 'Matelas', 'المراتب')),
+              () => _add(_sofas, sofaSizes, sofaTitle, 'canape')),
+          _section('matelas', pick(context, 'Nettoyage des matelas', 'تنظيف المراتب')),
           for (var i = 0; i < _mattresses.length; i++)
-            _sizedCard(
-                _mattresses, _mattresses[i], i, mattressSizes, mattressTitle),
+            _sizedCard(_mattresses, _mattresses[i], i, mattressSizes,
+                mattressTitle, 'matelas'),
           _addButton(pick(context, 'Choisir un matelas', 'اختيار مرتبة'),
-              () => _add(_mattresses, mattressSizes, mattressTitle)),
-          sectionTitle(L(context, diningService.name)),
+              () => _add(_mattresses, mattressSizes, mattressTitle, 'matelas')),
+          _section('salle', L(context, diningService.name)),
           Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
               child: Row(children: [
                 Expanded(
-                    child: Text(formatPrice(diningService.price),
-                        style: const TextStyle(color: AppColors.muted))),
+                    child:
+                        Text(formatPrice(diningService.price), style: priceStyleSmall)),
                 _stepper(_dining, (v) => setState(() => _dining = v), min: 0),
               ]),
             ),
           ),
-          sectionTitle(tr(context, 'rugs')),
+          _section('tapisLeger',
+              pick(context, 'Nettoyage des tapis et moquettes', 'تنظيف السجاد والموكيت')),
           for (var i = 0; i < _rugs.length; i++) _rugCard(_rugs[i], i),
           _addButton(
               _rugs.isEmpty
                   ? pick(context, 'Ajouter un tapis', 'إضافة سجادة')
                   : pick(context, 'Ajouter un autre tapis', 'إضافة سجادة أخرى'),
               () => setState(() => _rugs.add(_Rug()))),
-          sectionTitle(pick(context, 'Sur devis', 'حسب عرض السعر')),
+          _section('locaux',
+              pick(context, 'Bureaux, restaurants et autres locaux', 'المكاتب والمطاعم ومحلات أخرى')),
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.all(12),
-              leading: const Icon(Icons.home_work_outlined,
-                  color: AppColors.orange, size: 32),
+              leading: ServiceIcon.of('locaux'),
+              title: Text(
+                  pick(context, 'Nettoyage professionnel des locaux',
+                      'التنظيف الاحترافي للمحلات'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.navy)),
+              subtitle: Text(pick(
+                  context,
+                  'Bureaux, restaurants, salles de conférence, chambres… ${formatPrice(premisesPricePerM2)} / m², estimation puis visite du technicien.',
+                  'مكاتب، مطاعم، قاعات مؤتمرات، غرف… ${formatPrice(premisesPricePerM2)} للمتر المربع، تقدير ثم زيارة الفني.')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PremisesScreen(location: widget.location))),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(12),
+              leading: ServiceIcon.of('chantier'),
               title: Text(
                   pick(context, 'Nettoyage après chantier – maison et villa',
                       'التنظيف بعد البناء – منزل وفيلا'),

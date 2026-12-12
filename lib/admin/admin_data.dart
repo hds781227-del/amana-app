@@ -208,9 +208,10 @@ class StatTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(value,
                       style: TextStyle(
-                          color: color,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700)),
+                          // Montants toujours lisibles : jamais en orange.
+                          color: color == AppColors.orange ? AppColors.navy : color,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800)),
                 ]),
           ),
         ),

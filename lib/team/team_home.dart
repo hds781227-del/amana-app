@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../catalog.dart';
 import '../connection.dart';
 import '../finance.dart';
+import '../icons.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../orders.dart';
@@ -149,7 +150,10 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                   if (!snap.hasData || !poolSnap.hasData) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final pool = poolSnap.data!;
+                  final pool = [
+                    for (final d in poolSnap.data!)
+                      if (teamHandles(team, d['categorie'])) d
+                  ];
                   final all = snap.data!;
                   final active = [
                     for (final d in all)
@@ -317,12 +321,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                 Text('${d['quartier'] ?? ''}'
                     '${'${d['repere'] ?? ''}'.isEmpty ? '' : ' · ${d['repere']}'}',
                     style: const TextStyle(color: AppColors.muted)),
-                Text(
-                    d['surDevis'] == true && d['montantDevis'] == null
-                        ? tr(context, 'onQuote')
-                        : money(billable(d.data())),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, color: AppColors.orange)),
+                Text(amountText(context, d.data()), style: priceStyle),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   if (free)
@@ -533,7 +532,9 @@ class _MissionScreenState extends State<MissionScreen> {
                         'لا يوجد موقع: اتبع العنوان والعلامة أو اتصل بالعميل.'),
                     style: const TextStyle(color: AppColors.orange)),
               ),
-            if (o['equipe'] == null && claimableStatuses.contains(st))
+            if (o['equipe'] == null &&
+                claimableStatuses.contains(st) &&
+                teamHandles(widget.team, o['categorie']))
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.orange,
@@ -546,14 +547,7 @@ class _MissionScreenState extends State<MissionScreen> {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: o['surDevis'] == true
-                    ? infoRow(
-                        pick(context, 'Devis', 'عرض السعر'),
-                        o['montantDevis'] == null
-                            ? pick(context, 'À fixer par la direction',
-                                'تحدده الإدارة')
-                            : formatPrice(due))
-                    : PricingTable.fromOrder(o),
+                child: orderAmounts(context, o),
               ),
             ),
             detailsCard(context, o),

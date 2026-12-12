@@ -91,7 +91,9 @@ class Notifier {
               .listen((snap) {
             for (final c in snap.docChanges) {
               final d = c.doc.data();
-              if (c.type == DocumentChangeType.added && d != null) {
+              if (c.type == DocumentChangeType.added &&
+                  d != null &&
+                  teamHandles(state.team!, d['categorie'])) {
                 _show(ar ? 'طلب جديد متاح' : 'Nouvelle commande libre',
                     '${d['numero']} · ${d['service'] ?? ''} · ${d['quartier'] ?? ''}');
               }

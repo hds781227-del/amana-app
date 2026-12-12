@@ -20,6 +20,9 @@ class CheckoutScreen extends StatefulWidget {
   final String service;
   final List<OrderLine> lines;
   final bool quote;
+
+  /// Devis avec un montant estime (locaux au m²) : affiche le calcul.
+  final bool estimate;
   final bool showDataPlan;
   final Map<String, dynamic> details;
   final ClientLocation? location;
@@ -32,6 +35,7 @@ class CheckoutScreen extends StatefulWidget {
       required this.service,
       required this.lines,
       this.quote = false,
+      this.estimate = false,
       this.showDataPlan = false,
       this.details = const {},
       this.location,
@@ -203,16 +207,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, color: AppColors.navy)),
                     const SizedBox(height: 6),
-                    if (widget.quote)
+                    if (widget.quote && !widget.estimate)
                       Text(pick(context, 'Prix sur devis après visite d\'évaluation',
                           'السعر حسب العرض بعد زيارة التقييم'))
-                    else
+                    else ...[
+                      if (widget.estimate)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                              pick(context,
+                                  'Estimation : le montant exact sera confirmé après la visite du technicien.',
+                                  'تقدير: يتم تأكيد المبلغ النهائي بعد زيارة الفني.'),
+                              style: const TextStyle(color: AppColors.muted)),
+                        ),
                       PricingTable(
                           lines: [for (final l in widget.lines) l.toMap()],
                           subtotal: pricing.subtotal,
                           discountPercent: pricing.discountPercent,
                           discount: pricing.discount,
                           total: pricing.total),
+                    ],
                   ],
                 ),
               ),

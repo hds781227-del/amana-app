@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../catalog.dart';
+import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../quartier_detect.dart';
@@ -139,19 +140,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = AppScope.of(context);
     final client = state.client ?? const {};
     final loc = _location;
-    Widget cat(Category c, IconData icon, Color color, String sub, Widget screen) =>
+    Widget cat(Category c, String sub, Widget screen) =>
         Card(
           margin: const EdgeInsets.only(bottom: 10),
           child: ListTile(
             contentPadding: const EdgeInsets.all(12),
             onTap: () => _open(screen),
-            leading: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                  color: color, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: AppColors.white, size: 28),
-            ),
+            leading: ServiceIcon(categoryIcons[c]!, size: 54),
             title: Text(L(context, categoryLabels[c]!),
                 style: const TextStyle(
                     fontWeight: FontWeight.w700, color: AppColors.navy)),
@@ -230,18 +225,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           sectionTitle(tr(context, 'ourServices')),
-          cat(Category.nadif, Icons.weekend, AppColors.orange,
-              pick(context, 'Canapés, salle à manger, matelas, tapis, après chantier',
-                  'كنب، طاولة طعام، مراتب، سجاد، بعد البناء'),
+          cat(Category.nadif,
+              pick(context, 'Nettoyage professionnel : salons, matelas, tapis, bureaux, restaurants, après chantier',
+                  'تنظيف احترافي: صالونات، مراتب، سجاد، مكاتب، مطاعم، بعد البناء'),
               NadifScreen(location: loc)),
-          cat(Category.auto, Icons.directions_car, AppColors.navy,
-              pick(context, 'Réduction dès 2 prestations', 'خصم ابتداءً من خدمتين'),
+          cat(Category.auto,
+              pick(context, 'Nettoyage professionnel du véhicule · Lavage complet · Polissage · Rénovation des phares',
+                  'تنظيف احترافي للمركبة · غسيل كامل · تلميع · تجديد المصابيح'),
               AutoScreen(location: loc)),
-          cat(Category.gps, Icons.gps_fixed, AppColors.navy,
-              pick(context, 'GPS, caméras, diagnostic', 'GPS، كاميرات، تشخيص'),
+          cat(Category.gps,
+              pick(context, 'Installation de GPS', 'تركيب GPS'),
               GpsScreen(location: loc)),
-          cat(Category.autres, Icons.more_horiz, AppColors.muted,
-              pick(context, 'Autres services de l\'entreprise', 'خدمات أخرى للشركة'),
+          cat(Category.autres,
+              pick(context, 'Installation de caméras de surveillance, diagnostic automobile, autres demandes',
+                  'تركيب كاميرات المراقبة، تشخيص السيارات، طلبات أخرى'),
               OtherServicesScreen(location: loc)),
           sectionTitle(pick(context, 'Nous contacter', 'اتصل بنا')),
           Row(children: [

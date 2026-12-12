@@ -168,7 +168,7 @@ class PricingTable extends StatelessWidget {
             pick(context, 'Réduction $discountPercent %',
                 'خصم $discountPercent٪'),
             '− ${formatPrice(discount)}',
-            color: AppColors.orange),
+            color: const Color(0xFF2E7D32)),
       ],
       const Divider(),
       row(pick(context, 'Montant à payer', 'المبلغ المطلوب'), formatPrice(total),
@@ -178,3 +178,36 @@ class PricingTable extends StatelessWidget {
 }
 
 
+
+/// Montant a afficher pour une commande : prix, devis confirme,
+/// estimation (locaux au m²) ou « sur devis ».
+String amountText(BuildContext context, Map<String, dynamic> o) {
+  if (o['surDevis'] == true && o['montantDevis'] == null) {
+    final est = (o['total'] as num?)?.toInt() ?? 0;
+    return est > 0
+        ? pick(context, 'Estimation ${formatPrice(est)} (à confirmer)',
+            'تقدير ${formatPrice(est)} (للتأكيد)')
+        : tr(context, 'onQuote');
+  }
+  return formatPrice(billable(o));
+}
+
+/// Bloc des montants d'une commande, y compris devis et estimation.
+Widget orderAmounts(BuildContext context, Map<String, dynamic> o) {
+  if (o['surDevis'] != true) return PricingTable.fromOrder(o);
+  final est = (o['total'] as num?)?.toInt() ?? 0;
+  final quote = (o['montantDevis'] as num?)?.toInt();
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (est > 0) ...[
+      Text(pick(context, 'Estimation', 'تقدير'),
+          style: const TextStyle(color: AppColors.muted)),
+      PricingTable.fromOrder(o),
+      const SizedBox(height: 8),
+    ],
+    infoRow(
+        pick(context, 'Montant confirmé', 'المبلغ المؤكد'),
+        quote == null
+            ? pick(context, 'À confirmer après la visite', 'يؤكد بعد الزيارة')
+            : formatPrice(quote)),
+  ]);
+}

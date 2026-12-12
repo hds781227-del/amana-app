@@ -24,6 +24,10 @@ void main() {
       expect(sofaSizes.last.price, isNull);
     });
 
+    test('Locaux : bureau 4 x 5 = 20 m2 x 2 500 = 50 000', () {
+      expect(premisesPrice(rugArea(4, 5)), 50000);
+    });
+
     test('Tapis longueur x largeur : 4 x 4 leger = 16 000, 3 x 2,5 moquette = 11 250', () {
       expect(rugArea(4, 4), 16);
       expect(areaPrice(rugServices[0], rugArea(4, 4)), 16000);
@@ -57,8 +61,8 @@ void main() {
   });
 
   group('Reduction AUTO DETAILING', () {
-    test('bareme 0 / 6 / 10 / 15 %', () {
-      expect([1, 2, 3, 4, 7].map(autoDiscountPercent), [0, 6, 10, 15, 15]);
+    test('bareme du 12/12 : rien a 1-2, 6 % a 3, 10 % a 4, 15 % a 5 et plus', () {
+      expect([1, 2, 3, 4, 5, 7].map(autoDiscountPercent), [0, 0, 6, 10, 15, 15]);
     });
 
     test('exemple : complet + plastification complete + polissage, berline', () {
@@ -68,9 +72,9 @@ void main() {
       ];
       final p = Pricing.of(Category.auto, lines);
       expect(p.subtotal, 60000 + 50000 + 60000);
-      expect(p.discountPercent, 10);
-      expect(p.discount, 17000);
-      expect(p.total, 153000);
+      expect(p.discountPercent, 6);
+      expect(p.discount, 10200);
+      expect(p.total, 159800);
     });
 
     test('aucune reduction hors AUTO DETAILING', () {

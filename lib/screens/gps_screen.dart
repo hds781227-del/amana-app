@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog.dart';
+import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
@@ -31,7 +32,8 @@ class DataPlanNote extends StatelessWidget {
       );
 }
 
-/// AMANA SECURITE GPS : GPS, cameras, GPS camion, AMANA DIAGNOSTIC.
+/// AMANA SECURITE : installation de GPS (auto, moto, capteur de carburant
+/// pour camions). Camera et diagnostic sont dans AUTRES SERVICES.
 class GpsScreen extends StatefulWidget {
   final ClientLocation? location;
   const GpsScreen({super.key, this.location});
@@ -107,14 +109,14 @@ class _GpsScreenState extends State<GpsScreen> {
           for (var i = 0; i < gpsServices.length; i++)
             if (ids.contains(gpsServices[i].id))
               ListTile(
+                leading: ServiceIcon.of(gpsServices[i].id, size: 36),
                 title: Text(L(context, gpsServices[i].name)),
                 subtitle: gpsServices[i].needsDataPlan
                     ? Text(pick(context, '+ forfait data ${formatPrice(gpsMonthlyDataPlan)}/mois payé par le client',
                         '+ باقة ${formatPrice(gpsMonthlyDataPlan)} شهريًا يدفعها العميل'))
                     : null,
                 trailing: Text(formatPrice(gpsServices[i].price),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, color: AppColors.orange)),
+                    style: priceStyleSmall),
                 onTap: () => Navigator.pop(c, i),
               ),
         ]),
@@ -137,6 +139,8 @@ class _GpsScreenState extends State<GpsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
           child: Row(children: [
+            ServiceIcon.of(gpsServices[i].id, size: 40),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,7 +150,7 @@ class _GpsScreenState extends State<GpsScreen> {
                           fontWeight: FontWeight.w700, color: AppColors.navy)),
                   Text(
                       '${formatPrice(gpsServices[i].price)} ${L(context, gpsServices[i].unit)}',
-                      style: const TextStyle(color: AppColors.muted)),
+                      style: priceStyleSmall),
                   if (gpsServices[i].id == 'camera')
                     Text(
                         pick(
@@ -186,22 +190,12 @@ class _GpsScreenState extends State<GpsScreen> {
         children: [
           const DataPlanNote(),
           const SizedBox(height: 10),
-          sectionTitle(pick(context, 'GPS', 'GPS')),
+          sectionTitle(pick(context, 'Installation de GPS', 'تركيب GPS')),
           for (var i = 0; i < gpsServices.length; i++)
             if (_qty[i] > 0 && gpsTrackerIds.contains(gpsServices[i].id))
               _itemCard(i),
           _addButton(pick(context, 'Choisir un GPS', 'اختيار GPS'),
               gpsTrackerIds, pick(context, 'Type de GPS', 'نوع GPS')),
-          sectionTitle(pick(context, 'Caméra de surveillance et diagnostic',
-              'كاميرا المراقبة والتشخيص')),
-          for (var i = 0; i < gpsServices.length; i++)
-            if (_qty[i] > 0 && gpsOtherIds.contains(gpsServices[i].id))
-              _itemCard(i),
-          _addButton(
-              pick(context, 'Choisir caméra ou diagnostic', 'اختيار كاميرا أو تشخيص'),
-              gpsOtherIds,
-              pick(context, 'Caméra de surveillance et diagnostic',
-                  'كاميرا المراقبة والتشخيص')),
           if (_qty[_truckIndex] > 0) ...[
             sectionTitle(pick(context, 'Informations du véhicule et du réservoir',
                 'معلومات المركبة والخزان')),

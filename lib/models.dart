@@ -39,7 +39,14 @@ const activeStatuses = {
   'en_cours',
 };
 
-const teams = ['A', 'B', 'C', 'D'];
+/// Equipes NADIF A a D, et equipe AUTO (AMANA AUTO DETAILING, 12/12).
+const teams = ['A', 'B', 'C', 'D', 'AUTO'];
+const autoTeam = 'AUTO';
+
+/// Commandes libres qu'une equipe peut prendre : l'equipe AUTO prend
+/// seulement l'auto detailing, les equipes A a D tout le reste.
+bool teamHandles(String team, Object? categorie) =>
+    team == autoTeam ? categorie == 'auto' : categorie != 'auto';
 
 /// Commandes qu'une equipe peut prendre elle-meme (commandes libres).
 const claimableStatuses = {'nouvelle', 'attente_affectation'};

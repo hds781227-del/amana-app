@@ -88,13 +88,7 @@ class ClientOrderScreen extends StatelessWidget {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: o['surDevis'] == true
-                    ? infoRow(
-                        pick(context, 'Devis', 'عرض السعر'),
-                        o['montantDevis'] == null
-                            ? pick(context, 'En préparation', 'قيد الإعداد')
-                            : formatPrice((o['montantDevis'] as num).toInt()))
-                    : PricingTable.fromOrder(o),
+                child: orderAmounts(context, o),
               ),
             ),
             Card(

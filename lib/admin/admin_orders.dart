@@ -91,7 +91,7 @@ class OrderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = doc;
     final amount = d['surDevis'] == true
-        ? (d['montantDevis'] == null ? 'Sur devis' : money(billable(d.data())))
+        ? amountText(context, d.data())
         : money(billable(d.data()));
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -227,7 +227,11 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
 
   Future<void> _setQuote(Map<String, dynamic> o) async {
     final c = TextEditingController(
-        text: o['montantDevis'] == null ? '' : '${o['montantDevis']}');
+        text: o['montantDevis'] != null
+            ? '${o['montantDevis']}'
+            : ((o['total'] as num?)?.toInt() ?? 0) > 0
+                ? '${o['total']}'
+                : '');
     final v = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -352,10 +356,7 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: o['surDevis'] == true
-                    ? infoRow('Devis',
-                        o['montantDevis'] == null ? 'À fixer' : money(due))
-                    : PricingTable.fromOrder(o),
+                child: orderAmounts(context, o),
               ),
             ),
             detailsCard(context, o),

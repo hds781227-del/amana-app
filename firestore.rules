@@ -131,6 +131,8 @@ service cloud.firestore {
         && resource.data.statut in ['nouvelle', 'attente_affectation']
         && request.resource.data.equipe == myTeam()
         && request.resource.data.statut == 'acceptee'
+        // Equipe AUTO : seulement l'auto detailing ; A a D : le reste.
+        && ((myTeam() == 'AUTO') == (resource.data.categorie == 'auto'))
         && shortText(request.resource.data.agentNom, 100)
         && changed().hasOnly(['equipe', 'statut', 'agentNom', 'accepteeLe',
              'majLe', 'prisLibre']);
@@ -214,7 +216,7 @@ service cloud.firestore {
         || (signedIn() && request.auth.token.email != null
             && request.auth.token.email.lower() == email);
       allow write: if isAdmin()
-        && request.resource.data.equipe in ['A', 'B', 'C', 'D'];
+        && request.resource.data.equipe in ['A', 'B', 'C', 'D', 'AUTO'];
       allow delete: if isAdmin();
     }
     match /comptesEquipe/{accountId} {

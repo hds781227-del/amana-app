@@ -21,7 +21,7 @@ const categoryCodes = {
 const categoryLabels = {
   Category.nadif: Label('AMANA NADIF', 'أمانة نظيف'),
   Category.auto: Label('AMANA AUTO DETAILING', 'أمانة لتنظيف السيارات'),
-  Category.gps: Label('AMANA SÉCURITÉ GPS', 'أمانة للأمن GPS'),
+  Category.gps: Label('AMANA SÉCURITÉ', 'أمانة للأمن'),
   Category.autres: Label('AUTRES SERVICES', 'خدمات أخرى'),
 };
 
@@ -34,32 +34,37 @@ class UnitService {
   const UnitService(this.id, this.name, this.price);
 }
 
-/// Canapes : le client choisit la taille dans une liste.
+/// Salons (canapes), comptes en pieces ; matelas par taille.
 /// [price] null = prix pas encore fixe par la direction (sur devis).
+/// [detail] = composition indiquee par la direction (information).
 class SizeOption {
   final String id;
   final Label name;
   final int? price;
-  const SizeOption(this.id, this.name, this.price);
+  final Label? detail;
+  const SizeOption(this.id, this.name, this.price, [this.detail]);
 }
 
 const sofaSizes = [
-  SizeOption('canape3', Label('Canapé 3 places', 'كنبة 3 مقاعد'), 20000),
-  SizeOption('canape4', Label('Canapé 4 places', 'كنبة 4 مقاعد'), 25000),
-  SizeOption('canape5', Label('Canapé 5 places', 'كنبة 5 مقاعد'), 30000),
-  SizeOption('canape6', Label('Canapé 6 places', 'كنبة 6 مقاعد'), 35000),
-  SizeOption('canape7', Label('Canapé 7 places', 'كنبة 7 مقاعد'), null),
+  SizeOption('canape3', Label('Nettoyage salon 3 pièces', 'تنظيف صالون 3 قطع'), 20000),
+  SizeOption('canape4', Label('Nettoyage salon 4 pièces', 'تنظيف صالون 4 قطع'), 25000,
+      Label('2 grands + 2 petits', 'قطعتان كبيرتان + قطعتان صغيرتان')),
+  SizeOption('canape5', Label('Nettoyage salon 5 pièces', 'تنظيف صالون 5 قطع'), 30000,
+      Label('2 grands + 3 petits', 'قطعتان كبيرتان + 3 صغيرة')),
+  SizeOption('canape6', Label('Nettoyage salon 6 pièces', 'تنظيف صالون 6 قطع'), 35000,
+      Label('3 grands + 3 petits', '3 كبيرة + 3 صغيرة')),
+  SizeOption('canape7', Label('Nettoyage salon 7 pièces', 'تنظيف صالون 7 قطع'), null),
 ];
 
 const mattressSizes = [
-  SizeOption('matelas1', Label('Matelas 1 place', 'مرتبة شخص واحد'), 7500),
-  SizeOption('matelas15', Label('Matelas 1,5 place', 'مرتبة شخص ونصف'), 10000),
-  SizeOption('matelas2', Label('Matelas 2 places', 'مرتبة شخصين'), 15000),
-  SizeOption('matelas3', Label('Matelas 3 places', 'مرتبة 3 أشخاص'), 20000),
+  SizeOption('matelas1', Label('Nettoyage matelas 1 place', 'تنظيف مرتبة شخص واحد'), 7500),
+  SizeOption('matelas15', Label('Nettoyage matelas 1,5 place', 'تنظيف مرتبة شخص ونصف'), 10000),
+  SizeOption('matelas2', Label('Nettoyage matelas 2 places', 'تنظيف مرتبة شخصين'), 15000),
+  SizeOption('matelas3', Label('Nettoyage matelas 3 places', 'تنظيف مرتبة 3 أشخاص'), 20000),
 ];
 
 const diningService =
-    UnitService('salle', Label('Salle à manger', 'طاولة الطعام'), 15000);
+    UnitService('salle', Label('Nettoyage salle à manger', 'تنظيف طاولة الطعام'), 15000);
 
 /// Toutes les prestations NADIF a prix fixe (pour les controles).
 List<UnitService> get nadifUnitServices => [
@@ -76,8 +81,8 @@ class AreaService {
 }
 
 const rugServices = [
-  AreaService('tapisLeger', Label('Tapis léger', 'سجاد خفيف'), 1000),
-  AreaService('moquetteLourde', Label('Tapis moquette lourde', 'موكيت ثقيل'), 1500),
+  AreaService('tapisLeger', Label('Nettoyage tapis léger', 'تنظيف سجاد خفيف'), 1000),
+  AreaService('moquetteLourde', Label('Nettoyage tapis moquette lourde', 'تنظيف موكيت ثقيل'), 1500),
 ];
 
 int areaPrice(AreaService s, double m2) => (m2 * s.pricePerM2).round();
@@ -86,6 +91,40 @@ int areaPrice(AreaService s, double m2) => (m2 * s.pricePerM2).round();
 /// arrondie a 2 decimales.
 double rugArea(double length, double width) =>
     ((length * width) * 100).round() / 100;
+
+/// Nettoyage professionnel des locaux (decision du 12/12) : 2 500 FCFA/m².
+/// Montant estime ; un technicien verifie sur place et la direction
+/// confirme le montant exact.
+const premisesPricePerM2 = 2500;
+
+class PremisesType {
+  final String id;
+  final Label name;
+
+  /// Question complementaire (information pour le technicien).
+  final Label? question;
+  const PremisesType(this.id, this.name, [this.question]);
+}
+
+const premisesTypes = [
+  PremisesType('bureau', Label('Bureau simple', 'مكتب بسيط')),
+  PremisesType('bureauDouche',
+      Label('Bureau avec douche interne', 'مكتب مع حمام داخلي')),
+  PremisesType('grandBureau',
+      Label('Grand bureau / open space', 'مكتب كبير / مساحة مفتوحة')),
+  PremisesType('restaurant', Label('Restaurant', 'مطعم'),
+      Label('Le restaurant a-t-il des vitres ?', 'هل في المطعم واجهات زجاجية؟')),
+  PremisesType('conference',
+      Label('Salle de conférence / réunion', 'قاعة مؤتمرات / اجتماعات'),
+      Label('Y a-t-il des chaises en mousse ou des canapés ?',
+          'هل توجد كراسي إسفنجية أو كنب؟')),
+  PremisesType('chambre', Label('Chambre', 'غرفة نوم')),
+  PremisesType('salon', Label('Salon (pièce)', 'صالون (غرفة)')),
+  PremisesType('boutique', Label('Boutique / commerce', 'متجر / محل')),
+  PremisesType('appartement', Label('Appartement', 'شقة')),
+];
+
+int premisesPrice(double m2) => (m2 * premisesPricePerM2).round();
 
 // ----------------------------------------------------------------- AUTO
 
@@ -143,10 +182,11 @@ const autoServices = [
 
 /// Reduction AMANA AUTO DETAILING selon le nombre de prestations
 /// d'une meme commande (decision de la direction du 11/12/2026).
+/// Bareme du 12/12 : la reduction commence a 3 prestations.
 int autoDiscountPercent(int count) {
-  if (count >= 4) return 15;
-  if (count == 3) return 10;
-  if (count == 2) return 6;
+  if (count >= 5) return 15;
+  if (count == 4) return 10;
+  if (count == 3) return 6;
   return 0;
 }
 
@@ -170,8 +210,10 @@ class GpsService {
 }
 
 /// Liste GPS et liste « caméra et diagnostic », comme demande le 12/12.
+/// AMANA SECURITE : installation de GPS. Camera et diagnostic sont
+/// proposes dans AUTRES SERVICES (decision du 12/12).
 const gpsTrackerIds = ['gpsAuto', 'gpsMoto', 'gpsCamion'];
-const gpsOtherIds = ['camera', 'diagnostic'];
+const otherBuiltInIds = ['camera', 'diagnostic'];
 
 const gpsServices = [
   GpsService('gpsAuto', Label('GPS automobile simple', 'GPS بسيط للسيارة'), 100000,
@@ -179,17 +221,18 @@ const gpsServices = [
   GpsService('gpsMoto', Label('GPS moto', 'GPS للدراجة النارية'), 50000,
       needsDataPlan: true),
   GpsService('camera',
-      Label('Caméra de surveillance avec SIM et accès à distance',
-          'كاميرا مراقبة مع شريحة ووصول عن بعد'),
+      Label('Installation de caméra de surveillance (SIM et accès à distance)',
+          'تركيب كاميرا مراقبة (شريحة ووصول عن بعد)'),
       75000,
       unit: Label('par caméra', 'لكل كاميرا')),
   GpsService('gpsCamion',
-      Label('GPS avec capteur de carburant', 'GPS مع حساس الوقود'),
+      Label('GPS avec capteur de carburant (camions / poids lourds)',
+          'GPS مع حساس الوقود (للشاحنات والمركبات الثقيلة)'),
       300000,
       needsDataPlan: true),
   GpsService('diagnostic',
-      Label('AMANA DIAGNOSTIC – Diagnostic électronique automobile',
-          'أمانة للتشخيص – تشخيص إلكتروني للسيارة'),
+      Label('Diagnostic électronique automobile',
+          'تشخيص إلكتروني للسيارة'),
       25000),
 ];
 

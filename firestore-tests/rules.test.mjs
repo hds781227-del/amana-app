@@ -16,6 +16,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await db.doc('admins/boss').set({ nom: 'Direction' });
   await db.doc('comptesEquipe/teamA').set({ equipe: 'A' });
   await db.doc('comptesEquipe/teamB').set({ equipe: 'B' });
+  await db.doc('comptesEquipe/teamAuto').set({ equipe: 'AUTO' });
   await db.doc('clients/c2').set({ nom: 'Autre Client', telephone: '66000000', quartier: 'Chagoua' });
   await db.doc('equipes/A').set({ membres: ['Ali', 'Moussa'] });
 });
@@ -144,6 +145,24 @@ await t('direction saisit une commande telephone', assertSucceeds(d1.commit()));
 await t('equipe voit la commande telephone libre', assertSucceeds(teamA.doc('commandes/AN-T').get()));
 await t('equipe ne cree pas de commande', assertFails(teamA.doc('commandes/AN-X').set(order('AN-X', { clientId: 'teamA' }))));
 await t('quartier : direction enregistre un point GPS', assertSucceeds(boss.collection('quartiers').add({ nom: 'Moursal', ville: 'N', actif: true, position: { lat: 12.1, lng: 15.05 } })));
+
+// --- Equipe AUTO : seulement l'auto detailing
+const teamAuto = env.authenticatedContext('teamAuto').firestore();
+const c4 = client.batch();
+c4.set(client.doc('commandes/AN-AUTO'), order('AN-AUTO'));
+c4.set(client.doc('commandes/AN-AUTO/journal/j'), { action: 'créée', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
+await t('client commande un lavage auto', assertSucceeds(c4.commit()));
+await t('equipe A ne prend pas l auto', assertFails(teamA.doc('commandes/AN-AUTO').update({ equipe: 'A', statut: 'acceptee', agentNom: 'Ali' })));
+await t('equipe AUTO ne prend pas le NADIF', assertFails(teamAuto.doc('commandes/AN-T').update({ equipe: 'AUTO', statut: 'acceptee', agentNom: 'Issa' })));
+await t('equipe AUTO prend l auto', assertSucceeds(teamAuto.doc('commandes/AN-AUTO').update({ equipe: 'AUTO', statut: 'acceptee', agentNom: 'Issa', prisLibre: true })));
+await t('direction invite un compte AUTO', assertSucceeds(boss.doc('invitationsEquipe/auto@tappaulamana.com').set({ equipe: 'AUTO' })));
+// --- Devis estime (locaux au m2)
+const c5 = client.batch();
+c5.set(client.doc('commandes/AN-LOC'), order('AN-LOC', { categorie: 'nadif', surDevis: true, lignes: [{ libelle: 'Bureau 20 m2', quantite: 1, prixUnitaire: 50000 }], sousTotal: 50000, reductionPct: 0, reduction: 0, total: 50000 }));
+c5.set(client.doc('commandes/AN-LOC/journal/j'), { action: 'devis', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
+await t('client demande une estimation de locaux', assertSucceeds(c5.commit()));
+await t('client ne fixe pas le montant du devis', assertFails(client.doc('commandes/AN-LOC').update({ montantDevis: 1000 })));
+await t('direction confirme le montant du devis', assertSucceeds(boss.doc('commandes/AN-LOC').update({ montantDevis: 55000 })));
 
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();
