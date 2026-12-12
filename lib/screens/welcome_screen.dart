@@ -15,25 +15,32 @@ class WelcomeScreen extends StatelessWidget {
       backgroundColor: AppColors.white,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Image.asset('assets/logo.png', height: 100),
-              const SizedBox(height: 28),
+              Image.asset('assets/logo.png', height: 64),
+              const SizedBox(height: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset('assets/visuel.png', fit: BoxFit.contain),
+                ),
+              ),
+              const SizedBox(height: 10),
               const Text('AMANA NADIF',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: AppColors.navy)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                   pick(context, 'Nettoyage, auto detailing et sécurité GPS à N\'Djamena',
                       'التنظيف وتنظيف السيارات وأمن GPS في انجمينا'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 16)),
-              const Spacer(),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+              const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const RegisterScreen())),

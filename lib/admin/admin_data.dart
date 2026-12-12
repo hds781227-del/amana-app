@@ -50,6 +50,16 @@ class AdminData extends ChangeNotifier {
     }, onError: onErr));
   }
 
+  /// Relance l'ecoute apres un souci de reseau.
+  void restart() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    error = null;
+    start();
+  }
+
   /// Commande avec son id, pour les calculs.
   static Map<String, dynamic> withId(Doc d) => {...d.data(), 'id': d.id};
 
@@ -108,6 +118,9 @@ class FilterBar extends StatelessWidget {
       'jour': "Aujourd'hui",
       'semaine': 'Semaine',
       'mois': 'Mois',
+      'mois_passe': 'Mois passé',
+      'annee': 'Année',
+      'annee_passee': 'Année passée',
       'custom': 'Période…',
     };
     final ml = MaterialLocalizations.of(context);

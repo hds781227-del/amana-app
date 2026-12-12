@@ -224,20 +224,34 @@ class JournalSection extends StatelessWidget {
 }
 
 /// Saisie d'un paiement recu (declare par l'agent, valide par la direction).
-Future<(int, String)?> askPayment(BuildContext context, int suggested) {
+Future<(int, String)?> askPayment(BuildContext context, int suggested,
+    {int pending = 0}) {
   final amount = TextEditingController(text: suggested > 0 ? '$suggested' : '');
   var mode = 'especes';
+  String? error;
   return showDialog<(int, String)>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, setS) => AlertDialog(
         title: Text(pick(context, 'Paiement reçu', 'دفعة مستلمة')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (pending > 0)
+            Container(
+              padding: const EdgeInsets.all(8),
+              margin: const EdgeInsets.only(bottom: 8),
+              color: const Color(0xFFFFF3E0),
+              child: Text(pick(
+                  context,
+                  'Déjà déclaré et en attente de validation : ${formatPrice(pending)}. Ne déclarez que l\'argent reçu en plus.',
+                  'مصرح به بانتظار التأكيد: ${formatPrice(pending)}. صرّح فقط بالمبلغ الإضافي.')),
+            ),
           TextField(
               controller: amount,
+              autofocus: true,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                  labelText: pick(context, 'Montant (FCFA)', 'المبلغ (فرنك)'))),
+                  errorText: error,
+                  labelText: pick(context, 'Montant reçu (FCFA)', 'المبلغ المستلم (فرنك)'))),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: mode,
@@ -255,7 +269,11 @@ Future<(int, String)?> askPayment(BuildContext context, int suggested) {
           ElevatedButton(
               onPressed: () {
                 final v = parseAmount(amount.text);
-                if (v == null || v <= 0) return;
+                if (v == null || v <= 0) {
+                  setS(() => error = pick(context, 'Saisissez le montant reçu',
+                      'أدخل المبلغ المستلم'));
+                  return;
+                }
                 Navigator.pop(c, (v, mode));
               },
               child: Text(pick(context, 'Déclarer', 'تصريح'))),
@@ -281,6 +299,7 @@ Future<ExpenseInput?> askExpense(BuildContext context, {String? orderId}) {
   final order = TextEditingController(text: orderId ?? '');
   var kind = 'omo';
   var date = DateTime.now();
+  String? error;
   return showDialog<ExpenseInput>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -313,6 +332,7 @@ Future<ExpenseInput?> askExpense(BuildContext context, {String? orderId}) {
                 controller: amount,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
+                    errorText: error,
                     labelText: pick(context, 'Montant (FCFA)', 'المبلغ (فرنك)'))),
             TextField(
                 controller: order,
@@ -332,7 +352,11 @@ Future<ExpenseInput?> askExpense(BuildContext context, {String? orderId}) {
           ElevatedButton(
               onPressed: () {
                 final v = parseAmount(amount.text);
-                if (v == null || v <= 0) return;
+                if (v == null || v <= 0) {
+                  setS(() => error =
+                      pick(context, 'Saisissez le montant', 'أدخل المبلغ'));
+                  return;
+                }
                 Navigator.pop(
                     c,
                     ExpenseInput(date, kind, v,

@@ -2,6 +2,7 @@ import 'package:amana_app/catalog.dart';
 import 'package:amana_app/finance.dart';
 import 'package:amana_app/l10n.dart';
 import 'package:amana_app/models.dart';
+import 'package:amana_app/quartier_detect.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -11,11 +12,23 @@ void main() {
       expect(formatPrice(135000), '135 000 FCFA');
     });
 
-    test('NADIF : salle a manger 15 000, matelas 7 500 / 10 000 / 15 000', () {
+    test('NADIF : salle a manger, matelas et canapes (prix du 12/12)', () {
       final p = {for (final s in nadifUnitServices) s.id: s.price};
       expect(p['salle'], 15000);
-      expect([p['matelas1'], p['matelas15'], p['matelas2']], [7500, 10000, 15000]);
-      expect([p['canape4'], p['canape5'], p['canape6']], [25000, 30000, 35000]);
+      expect([p['matelas1'], p['matelas15'], p['matelas2'], p['matelas3']],
+          [7500, 10000, 15000, 20000]);
+      expect([p['canape3'], p['canape4'], p['canape5'], p['canape6']],
+          [20000, 25000, 30000, 35000]);
+      // Canape 7 places : prix pas encore donne, donc sur devis.
+      expect(p.containsKey('canape7'), isFalse);
+      expect(sofaSizes.last.price, isNull);
+    });
+
+    test('Tapis longueur x largeur : 4 x 4 leger = 16 000, 3 x 2,5 moquette = 11 250', () {
+      expect(rugArea(4, 4), 16);
+      expect(areaPrice(rugServices[0], rugArea(4, 4)), 16000);
+      expect(rugArea(3, 2.5), 7.5);
+      expect(areaPrice(rugServices[1], rugArea(3, 2.5)), 11250);
     });
 
     test('Tapis : 12 m2 leger = 12 000, 12 m2 moquette lourde = 18 000', () {
@@ -187,6 +200,41 @@ void main() {
 
     test('numero de commande lisible', () {
       expect(makeOrderNumber(DateTime(2026, 12, 11), 42), 'AN-261211-0042');
+    });
+  });
+
+  group('Periodes', () {
+    test('mois passe et annee passee', () {
+      final now = DateTime(2026, 1, 15);
+      expect(periodBounds('mois_passe', now),
+          (DateTime(2025, 12), DateTime(2026, 1)));
+      expect(periodBounds('annee_passee', now),
+          (DateTime(2025), DateTime(2026)));
+      expect(periodBounds('semaine_a_venir', now).$2, DateTime(2026, 1, 22));
+    });
+  });
+
+  group('Quartier detecte', () {
+    final qs = [
+      {'id': 'q1', 'nom': 'Gassi', 'position': {'lat': 12.08, 'lng': 15.07}},
+      {'id': 'q2', 'nom': 'Ardep-Djoumal', 'position': {'lat': 12.115, 'lng': 15.045}},
+      {'id': 'q3', 'nom': 'Moursal'},
+    ];
+    test('point GPS le plus proche a moins de 2,5 km', () {
+      final d = matchQuartier(lat: 12.116, lng: 15.046, quartiers: qs);
+      expect(d?.nom, 'Ardep-Djoumal');
+    });
+    test('trop loin de tout point : nom du service de localisation', () {
+      final d = matchQuartier(
+          lat: 12.30, lng: 15.30, quartiers: qs, placeNames: ['Quartier Moursal']);
+      expect(d?.id, 'q3');
+    });
+    test('accents et tirets ignores', () {
+      expect(normalizeName('Ardep-Djoumal'), normalizeName('ardep djoumal'));
+      expect(normalizeName('Amriguébé'), 'amriguebe');
+    });
+    test('rien de reconnu', () {
+      expect(matchQuartier(lat: 0, lng: 0, quartiers: qs), isNull);
     });
   });
 }

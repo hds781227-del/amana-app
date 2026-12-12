@@ -6,6 +6,9 @@ import '../location.dart';
 import '../theme.dart';
 import 'checkout_screen.dart';
 
+/// Nom du service pour une demande libre (AUTRES SERVICES).
+const freeRequestService = 'Autre demande (description libre)';
+
 /// Demande de devis. Pour l'apres chantier, recueille les dimensions
 /// demandees par le cahier des charges. Aucun prix automatique.
 class QuoteScreen extends StatefulWidget {
@@ -136,8 +139,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
               field('autresEspaces', 'Autres espaces à nettoyer',
                   'مساحات أخرى للتنظيف', lines: 2),
             ],
-            field('precisions', 'Précisions complémentaires', 'تفاصيل إضافية',
-                lines: 3, req: !widget.chantier),
+            widget.service == freeRequestService
+                ? field('precisions', 'Décrivez le service souhaité',
+                    'صف الخدمة المطلوبة',
+                    lines: 5, req: true)
+                : field('precisions', 'Précisions complémentaires',
+                    'تفاصيل إضافية',
+                    lines: 3, req: !widget.chantier),
           ],
         ),
       ),

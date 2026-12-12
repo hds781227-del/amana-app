@@ -75,8 +75,8 @@ class _GpsScreenState extends State<GpsScreen> {
     if (_qty[_truckIndex] > 0 &&
         _truck.values.any((c) => c.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(pick(context, 'Complétez les informations du camion',
-              'أكمل معلومات الشاحنة'))));
+          content: Text(pick(context, 'Complétez les informations du véhicule',
+              'أكمل معلومات المركبة'))));
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(
@@ -95,6 +95,85 @@ class _GpsScreenState extends State<GpsScreen> {
             location: widget.location)));
   }
 
+  Future<void> _choose(List<String> ids, String title) async {
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          ListTile(
+              title: Text(title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.navy))),
+          for (var i = 0; i < gpsServices.length; i++)
+            if (ids.contains(gpsServices[i].id))
+              ListTile(
+                title: Text(L(context, gpsServices[i].name)),
+                subtitle: gpsServices[i].needsDataPlan
+                    ? Text(pick(context, '+ forfait data ${formatPrice(gpsMonthlyDataPlan)}/mois payé par le client',
+                        '+ باقة ${formatPrice(gpsMonthlyDataPlan)} شهريًا يدفعها العميل'))
+                    : null,
+                trailing: Text(formatPrice(gpsServices[i].price),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: AppColors.orange)),
+                onTap: () => Navigator.pop(c, i),
+              ),
+        ]),
+      ),
+    );
+    if (i != null) setState(() => _qty[i] = _qty[i] == 0 ? 1 : _qty[i]);
+  }
+
+  Widget _addButton(String label, List<String> ids, String title) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: () => _choose(ids, title),
+          icon: const Icon(Icons.add),
+          label: Text(label),
+        ),
+      );
+
+  Widget _itemCard(int i) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(L(context, gpsServices[i].name),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, color: AppColors.navy)),
+                  Text(
+                      '${formatPrice(gpsServices[i].price)} ${L(context, gpsServices[i].unit)}',
+                      style: const TextStyle(color: AppColors.muted)),
+                  if (gpsServices[i].id == 'camera')
+                    Text(
+                        pick(
+                            context,
+                            'Accès à distance depuis un téléphone Android, selon compatibilité et réseau.',
+                            'وصول عن بعد من هاتف أندرويد حسب التوافق والشبكة.'),
+                        style: const TextStyle(fontSize: 12)),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: Icon(_qty[i] == 1
+                  ? Icons.delete_outline
+                  : Icons.remove_circle_outline),
+              onPressed: () => setState(() => _qty[i]--),
+            ),
+            Text('${_qty[i]}',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            IconButton(
+              icon: const Icon(Icons.add_circle, color: AppColors.orange),
+              onPressed: () => setState(() => _qty[i]++),
+            ),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final total = Pricing.of(Category.gps, _lines).total;
@@ -107,53 +186,28 @@ class _GpsScreenState extends State<GpsScreen> {
         children: [
           const DataPlanNote(),
           const SizedBox(height: 10),
+          sectionTitle(pick(context, 'GPS', 'GPS')),
           for (var i = 0; i < gpsServices.length; i++)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(L(context, gpsServices[i].name),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy)),
-                        Text(
-                            '${formatPrice(gpsServices[i].price)} ${L(context, gpsServices[i].unit)}',
-                            style: const TextStyle(color: AppColors.muted)),
-                        if (gpsServices[i].id == 'camera')
-                          Text(
-                              pick(
-                                  context,
-                                  'Accès à distance depuis un téléphone Android, selon compatibilité et réseau.',
-                                  'وصول عن بعد من هاتف أندرويد حسب التوافق والشبكة.'),
-                              style: const TextStyle(fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: _qty[i] == 0 ? null : () => setState(() => _qty[i]--),
-                  ),
-                  Text('${_qty[i]}',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle, color: AppColors.orange),
-                    onPressed: () => setState(() => _qty[i]++),
-                  ),
-                ]),
-              ),
-            ),
+            if (_qty[i] > 0 && gpsTrackerIds.contains(gpsServices[i].id))
+              _itemCard(i),
+          _addButton(pick(context, 'Choisir un GPS', 'اختيار GPS'),
+              gpsTrackerIds, pick(context, 'Type de GPS', 'نوع GPS')),
+          sectionTitle(pick(context, 'Caméra de surveillance et diagnostic',
+              'كاميرا المراقبة والتشخيص')),
+          for (var i = 0; i < gpsServices.length; i++)
+            if (_qty[i] > 0 && gpsOtherIds.contains(gpsServices[i].id))
+              _itemCard(i),
+          _addButton(
+              pick(context, 'Choisir caméra ou diagnostic', 'اختيار كاميرا أو تشخيص'),
+              gpsOtherIds,
+              pick(context, 'Caméra de surveillance et diagnostic',
+                  'كاميرا المراقبة والتشخيص')),
           if (_qty[_truckIndex] > 0) ...[
-            sectionTitle(pick(context, 'Informations du camion et du réservoir',
-                'معلومات الشاحنة والخزان')),
+            sectionTitle(pick(context, 'Informations du véhicule et du réservoir',
+                'معلومات المركبة والخزان')),
             TextField(
                 controller: _truck['marque'],
-                decoration: dec('Marque et modèle du camion', 'نوع وطراز الشاحنة')),
+                decoration: dec('Marque et modèle du véhicule', 'نوع وطراز المركبة')),
             const SizedBox(height: 10),
             TextField(
                 controller: _truck['immatriculation'],

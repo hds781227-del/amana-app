@@ -153,6 +153,14 @@ List<Map<String, dynamic>> bookingConflicts({
       return (start, start.add(const Duration(days: 7)));
     case 'mois':
       return (DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
+    case 'mois_passe':
+      return (DateTime(now.year, now.month - 1), DateTime(now.year, now.month));
+    case 'annee':
+      return (DateTime(now.year), DateTime(now.year + 1));
+    case 'annee_passee':
+      return (DateTime(now.year - 1), DateTime(now.year));
+    case 'semaine_a_venir':
+      return (today, today.add(const Duration(days: 7)));
     default:
       final f = from ?? today;
       final t = to ?? today;

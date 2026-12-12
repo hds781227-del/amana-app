@@ -36,6 +36,12 @@ class QuartierService {
           {'nom': nom.trim(), 'ville': ville, 'actif': actif},
           SetOptions(merge: true));
 
+  /// Point GPS du quartier (centre), pour reconnaitre le quartier reel
+  /// du client. null efface le point.
+  static Future<void> setPosition(String id, double? lat, double? lng) =>
+      _col.doc(id).update(
+          {'position': lat == null ? null : {'lat': lat, 'lng': lng}});
+
   static Future<void> setActive(String id, bool actif) =>
       _col.doc(id).update({'actif': actif});
 

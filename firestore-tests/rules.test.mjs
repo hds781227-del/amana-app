@@ -60,7 +60,8 @@ await t('client liste ses commandes', assertSucceeds(client.collection('commande
 await t('autre client ne lit pas', assertFails(client2.doc('commandes/AN-1').get()));
 await t('client ne liste pas tout', assertFails(client.collection('commandes').get()));
 await t('client ne modifie pas sa commande', assertFails(client.doc('commandes/AN-1').update({ statut: 'terminee' })));
-await t('equipe A ne lit pas une commande non affectee', assertFails(teamA.doc('commandes/AN-1').get()));
+await t('equipe A voit une commande libre', assertSucceeds(teamA.doc('commandes/AN-1').get()));
+await t('equipes listent les commandes libres', assertSucceeds(teamB.collection('commandes').where('equipe', '==', null).get()));
 await t('equipe ne s affecte pas elle-meme', assertFails(teamA.doc('commandes/AN-1').update({ equipe: 'A', statut: 'affectee' })));
 await t('direction affecte a A', assertSucceeds(boss.doc('commandes/AN-1').update({ equipe: 'A', statut: 'affectee', majLe: FV.serverTimestamp() })));
 await t('equipe A liste ses missions', assertSucceeds(teamA.collection('commandes').where('equipe', '==', 'A').get()));
@@ -87,7 +88,9 @@ await t('equipe ne declare pas un paiement valide', assertFails(teamA.collection
 await t('equipe B ne declare pas pour A', assertFails(teamB.collection('paiements').add({ commandeId: 'AN-1', montant: 5, equipe: 'B', uid: 'teamB', statut: 'declare' })));
 await t('equipe ne valide pas un paiement', assertFails(teamA.doc('commandes/AN-1').update({ montantPaye: 112800 })));
 await t('equipe ajoute une depense', assertSucceeds(teamA.collection('depenses').add({ date: new Date(), nature: 'omo', montant: 1500, equipe: 'A', agentNom: 'Ali', uid: 'teamA' })));
-await t('equipe ne lit pas les depenses', assertFails(teamA.collection('depenses').get()));
+await t('equipe ne lit pas toutes les depenses', assertFails(teamA.collection('depenses').get()));
+await t('equipe lit ses depenses', assertSucceeds(teamA.collection('depenses').where('equipe', '==', 'A').get()));
+await t('equipe B ne lit pas les depenses de A', assertFails(teamB.collection('depenses').where('equipe', '==', 'A').get()));
 await t('client ne lit pas les paiements', assertFails(client.collection('paiements').get()));
 await t('equipe termine avec agents', assertSucceeds(teamA.doc('commandes/AN-1').update({ statut: 'terminee', termineeLe: FV.serverTimestamp(), agentsIntervenants: ['Ali', 'Moussa'], majLe: FV.serverTimestamp() })));
 await t('equipe ne modifie plus apres terminee', assertFails(teamA.doc('commandes/AN-1').update({ observations: 'x' })));
@@ -116,6 +119,31 @@ await t('autre compte ne prend pas l invitation', assertFails(intrus.doc('compte
 await t('le compte ne choisit pas une autre equipe', assertFails(teamD.doc('comptesEquipe/teamD').set({ equipe: 'A', email: 'equipe.d@tappaulamana.com' })));
 await t('le compte invite se rattache', assertSucceeds(teamD.doc('comptesEquipe/teamD').set({ equipe: 'D', email: 'equipe.d@tappaulamana.com' })));
 await t('il ne change plus d equipe ensuite', assertFails(teamD.doc('comptesEquipe/teamD').set({ equipe: 'A', email: 'equipe.d@tappaulamana.com' })));
+
+// --- Commandes libres : la premiere equipe qui prend l'obtient
+const c3 = client.batch();
+c3.set(client.doc('commandes/AN-L'), order('AN-L', { categorie: 'nadif', reductionPct: 0, reduction: 0, total: 120000 }));
+c3.set(client.doc('commandes/AN-L/journal/j'), { action: 'créée', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
+await t('client cree une commande libre', assertSucceeds(c3.commit()));
+await t('equipe ne prend pas pour une autre equipe', assertFails(teamA.doc('commandes/AN-L').update({ equipe: 'B', statut: 'acceptee', agentNom: 'Ali' })));
+await t('equipe ne prend pas en changeant le prix', assertFails(teamA.doc('commandes/AN-L').update({ equipe: 'A', statut: 'acceptee', agentNom: 'Ali', total: 1 })));
+await t('equipe B prend la commande libre', assertSucceeds(teamB.runTransaction(async tx => {
+  const s = await tx.get(teamB.doc('commandes/AN-L'));
+  if (s.data().equipe !== null) throw new Error('prise');
+  tx.update(teamB.doc('commandes/AN-L'), { equipe: 'B', statut: 'acceptee', agentNom: 'Brahim', prisLibre: true, accepteeLe: FV.serverTimestamp(), majLe: FV.serverTimestamp() });
+  tx.set(teamB.doc('commandes/AN-L/journal/jb'), { action: 'prise', par: 'Brahim', role: 'equipe', uid: 'teamB', le: FV.serverTimestamp() });
+})));
+await t('equipe A ne peut plus la prendre', assertFails(teamA.doc('commandes/AN-L').update({ equipe: 'A', statut: 'acceptee', agentNom: 'Ali' })));
+await t('equipe A ne la voit plus', assertFails(teamA.doc('commandes/AN-L').get()));
+await t('equipe B la voit', assertSucceeds(teamB.doc('commandes/AN-L').get()));
+// --- Commande saisie par la direction (appel telephonique)
+const d1 = boss.batch();
+d1.set(boss.doc('commandes/AN-T'), order('AN-T', { clientId: 'telephone', source: 'telephone', categorie: 'nadif', reductionPct: 0, reduction: 0, total: 120000 }));
+d1.set(boss.doc('commandes/AN-T/journal/j'), { action: 'saisie', par: 'Direction', role: 'direction', uid: 'boss', le: FV.serverTimestamp() });
+await t('direction saisit une commande telephone', assertSucceeds(d1.commit()));
+await t('equipe voit la commande telephone libre', assertSucceeds(teamA.doc('commandes/AN-T').get()));
+await t('equipe ne cree pas de commande', assertFails(teamA.doc('commandes/AN-X').set(order('AN-X', { clientId: 'teamA' }))));
+await t('quartier : direction enregistre un point GPS', assertSucceeds(boss.collection('quartiers').add({ nom: 'Moursal', ville: 'N', actif: true, position: { lat: 12.1, lng: 15.05 } })));
 
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();

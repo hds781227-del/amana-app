@@ -34,15 +34,39 @@ class UnitService {
   const UnitService(this.id, this.name, this.price);
 }
 
-const nadifUnitServices = [
-  UnitService('canape4', Label('Canapé 4 places', 'كنبة 4 مقاعد'), 25000),
-  UnitService('canape5', Label('Canapé 5 places', 'كنبة 5 مقاعد'), 30000),
-  UnitService('canape6', Label('Canapé 6 places', 'كنبة 6 مقاعد'), 35000),
-  UnitService('salle', Label('Salle à manger', 'طاولة الطعام'), 15000),
-  UnitService('matelas1', Label('Matelas 1 place', 'مرتبة شخص واحد'), 7500),
-  UnitService('matelas15', Label('Matelas 1,5 place', 'مرتبة شخص ونصف'), 10000),
-  UnitService('matelas2', Label('Matelas 2 places', 'مرتبة شخصين'), 15000),
+/// Canapes : le client choisit la taille dans une liste.
+/// [price] null = prix pas encore fixe par la direction (sur devis).
+class SizeOption {
+  final String id;
+  final Label name;
+  final int? price;
+  const SizeOption(this.id, this.name, this.price);
+}
+
+const sofaSizes = [
+  SizeOption('canape3', Label('Canapé 3 places', 'كنبة 3 مقاعد'), 20000),
+  SizeOption('canape4', Label('Canapé 4 places', 'كنبة 4 مقاعد'), 25000),
+  SizeOption('canape5', Label('Canapé 5 places', 'كنبة 5 مقاعد'), 30000),
+  SizeOption('canape6', Label('Canapé 6 places', 'كنبة 6 مقاعد'), 35000),
+  SizeOption('canape7', Label('Canapé 7 places', 'كنبة 7 مقاعد'), null),
 ];
+
+const mattressSizes = [
+  SizeOption('matelas1', Label('Matelas 1 place', 'مرتبة شخص واحد'), 7500),
+  SizeOption('matelas15', Label('Matelas 1,5 place', 'مرتبة شخص ونصف'), 10000),
+  SizeOption('matelas2', Label('Matelas 2 places', 'مرتبة شخصين'), 15000),
+  SizeOption('matelas3', Label('Matelas 3 places', 'مرتبة 3 أشخاص'), 20000),
+];
+
+const diningService =
+    UnitService('salle', Label('Salle à manger', 'طاولة الطعام'), 15000);
+
+/// Toutes les prestations NADIF a prix fixe (pour les controles).
+List<UnitService> get nadifUnitServices => [
+      for (final o in [...sofaSizes, ...mattressSizes])
+        if (o.price != null) UnitService(o.id, o.name, o.price!),
+      diningService,
+    ];
 
 class AreaService {
   final String id;
@@ -57,6 +81,11 @@ const rugServices = [
 ];
 
 int areaPrice(AreaService s, double m2) => (m2 * s.pricePerM2).round();
+
+/// Surface d'un tapis a partir de la longueur et de la largeur (m),
+/// arrondie a 2 decimales.
+double rugArea(double length, double width) =>
+    ((length * width) * 100).round() / 100;
 
 // ----------------------------------------------------------------- AUTO
 
@@ -140,8 +169,12 @@ class GpsService {
       {this.unit = const Label('', ''), this.needsDataPlan = false});
 }
 
+/// Liste GPS et liste « caméra et diagnostic », comme demande le 12/12.
+const gpsTrackerIds = ['gpsAuto', 'gpsMoto', 'gpsCamion'];
+const gpsOtherIds = ['camera', 'diagnostic'];
+
 const gpsServices = [
-  GpsService('gpsAuto', Label('GPS automobile', 'GPS للسيارة'), 100000,
+  GpsService('gpsAuto', Label('GPS automobile simple', 'GPS بسيط للسيارة'), 100000,
       needsDataPlan: true),
   GpsService('gpsMoto', Label('GPS moto', 'GPS للدراجة النارية'), 50000,
       needsDataPlan: true),
@@ -151,8 +184,7 @@ const gpsServices = [
       75000,
       unit: Label('par caméra', 'لكل كاميرا')),
   GpsService('gpsCamion',
-      Label('GPS avec capteur de carburant pour camion',
-          'GPS مع حساس وقود للشاحنة'),
+      Label('GPS avec capteur de carburant', 'GPS مع حساس الوقود'),
       300000,
       needsDataPlan: true),
   GpsService('diagnostic',

@@ -116,16 +116,31 @@ service cloud.firestore {
                 && shortText(request.resource.data.agentNom, 100)));
     }
 
+    // Commande libre (pas encore d'equipe) : visible par toutes les equipes.
     function canSeeOrder(o) {
       return isAdmin()
         || (signedIn() && o.clientId == uid())
-        || (isTeamAccount() && o.equipe == myTeam());
+        || (isTeamAccount() && (o.equipe == myTeam() || o.equipe == null));
+    }
+
+    // Une equipe prend une commande libre : elle devient la sienne,
+    // directement acceptee, avec le nom de l'agent.
+    function teamClaim() {
+      return isTeamAccount()
+        && resource.data.equipe == null
+        && resource.data.statut in ['nouvelle', 'attente_affectation']
+        && request.resource.data.equipe == myTeam()
+        && request.resource.data.statut == 'acceptee'
+        && shortText(request.resource.data.agentNom, 100)
+        && changed().hasOnly(['equipe', 'statut', 'agentNom', 'accepteeLe',
+             'majLe', 'prisLibre']);
     }
 
     match /commandes/{id} {
-      allow create: if isClient() && validNewOrder(request.resource.data, id);
+      allow create: if (isClient() && validNewOrder(request.resource.data, id))
+        || isAdmin();
       allow read: if canSeeOrder(resource.data);
-      allow update: if isAdmin() || teamUpdate();
+      allow update: if isAdmin() || teamUpdate() || teamClaim();
       allow delete: if false;
 
       // Historique : ecrit en meme temps que la commande ou l'action.
@@ -176,7 +191,9 @@ service cloud.firestore {
             && request.resource.data.uid == uid()
             && request.resource.data.montant is int
             && request.resource.data.montant > 0);
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin()
+        || (isTeamAccount() && resource.data.equipe == myTeam());
+      allow update, delete: if isAdmin();
     }
 
     // ------------------------------------------------- Autres services

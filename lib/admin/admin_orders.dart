@@ -314,6 +314,22 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
             ]),
             const SizedBox(height: 6),
             infoRow('Créée le', formatDateTime(context, o['creeLe'])),
+            infoRow(
+                'Origine',
+                o['source'] == 'telephone'
+                    ? 'Appel téléphonique (saisie direction)'
+                    : 'Appli client'),
+            if (o['quartierDetecte'] != null &&
+                o['quartierDetecte'] != o['quartier'])
+              Card(
+                color: const Color(0xFFFFF3E0),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                      '⚠ Quartier déclaré : ${o['quartier']} · téléphone détecté à : ${o['quartierDetecte']}. '
+                      '${o['lieu'] == 'autre' ? 'Le client indique que la prestation a lieu à une autre adresse.' : 'Le client a confirmé être sur place.'}'),
+                ),
+              ),
             infoRow('Intervention', formatDateTime(context, o['dateIntervention'])),
             infoRow('Équipe', '${o['equipe'] ?? '—'}'),
             infoRow('Acceptée par', '${o['agentNom'] ?? '—'}'),

@@ -62,8 +62,14 @@ class OrderService {
     required String payment,
     required ClientLocation? location,
     required String langue,
+    bool byDirection = false,
+    String? detectedQuartier,
+    String place = 'ici',
+    ClientLocation? clientPosition,
   }) {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = byDirection
+        ? 'telephone'
+        : FirebaseAuth.instance.currentUser!.uid;
     final numero = makeOrderNumber(DateTime.now(), _rand.nextInt(10000));
     final pricing = Pricing.of(category, lines);
     final ref = orders.doc(numero);
@@ -79,6 +85,10 @@ class OrderService {
       'adresse': address,
       'repere': landmark,
       'position': position(location),
+      'positionTelephone': position(clientPosition),
+      'quartierDetecte': detectedQuartier,
+      'lieu': place,
+      'source': byDirection ? 'telephone' : 'appli',
       'categorie': categoryCodes[category],
       'service': service,
       'lignes': [for (final l in lines) l.toMap()],
@@ -102,8 +112,16 @@ class OrderService {
       'creeLe': FieldValue.serverTimestamp(),
       'majLe': FieldValue.serverTimestamp(),
     });
-    _log(b, ref, quote ? 'Demande de devis créée' : 'Commande créée',
-        by: '${client['nom']}', role: 'client');
+    _log(
+        b,
+        ref,
+        byDirection
+            ? 'Commande saisie par la direction (appel téléphonique)'
+            : quote
+                ? 'Demande de devis créée'
+                : 'Commande créée',
+        by: byDirection ? 'Direction' : '${client['nom']}',
+        role: byDirection ? 'direction' : 'client');
     return _await(b.commit()).then((s) => (s, numero));
   }
 
@@ -118,6 +136,16 @@ class OrderService {
       .where('equipe', isEqualTo: team)
       .snapshots()
       .map((s) => _sorted(s.docs, byDate: true));
+
+  /// Commandes libres : pas encore d'equipe, visibles par toutes les
+  /// equipes. La premiere qui la prend l'obtient (voir [claim]).
+  static Stream<List<Doc>> pool() => orders
+      .where('equipe', isNull: true)
+      .snapshots()
+      .map((s) => _sorted([
+            for (final d in s.docs)
+              if (claimableStatuses.contains(d.data()['statut'])) d
+          ], byDate: true));
 
   static Stream<List<Doc>> all({int limit = 1000}) => orders
       .orderBy('creeLe', descending: true)
@@ -156,6 +184,40 @@ class OrderService {
         });
         tx.set(ref.collection('journal').doc(), {
           'action': 'Mission acceptée par $agent (équipe $team)',
+          'par': agent,
+          'role': 'equipe',
+          'uid': FirebaseAuth.instance.currentUser?.uid,
+          'le': FieldValue.serverTimestamp(),
+        });
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Une equipe prend une commande libre. Transaction : si deux equipes
+  /// touchent en meme temps, une seule l'obtient.
+  static Future<bool> claim(DocumentReference<Map<String, dynamic>> ref,
+      String team, String agent) async {
+    try {
+      await _db.runTransaction((tx) async {
+        final d = (await tx.get(ref)).data();
+        if (d == null ||
+            d['equipe'] != null ||
+            !claimableStatuses.contains(d['statut'])) {
+          throw StateError('deja prise');
+        }
+        tx.update(ref, {
+          'equipe': team,
+          'statut': 'acceptee',
+          'agentNom': agent,
+          'prisLibre': true,
+          'accepteeLe': FieldValue.serverTimestamp(),
+          'majLe': FieldValue.serverTimestamp(),
+        });
+        tx.set(ref.collection('journal').doc(), {
+          'action': 'Commande libre prise par $agent (équipe $team)',
           'par': agent,
           'role': 'equipe',
           'uid': FirebaseAuth.instance.currentUser?.uid,
@@ -220,6 +282,17 @@ class OrderService {
       _db.collection('paiements');
 
   /// L'agent declare un paiement recu. Il reste a valider par la direction.
+  static Stream<List<Doc>> teamPayments(String team) => payments
+      .where('equipe', isEqualTo: team)
+      .snapshots()
+      .map((s) => s.docs);
+
+  static Stream<List<Doc>> teamExpenses(String team) => _db
+      .collection('depenses')
+      .where('equipe', isEqualTo: team)
+      .snapshots()
+      .map((s) => s.docs);
+
   static Future<DocumentReference<Map<String, dynamic>>> declarePayment(
       {required Map<String, dynamic> order,
       required String orderId,

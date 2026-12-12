@@ -82,6 +82,21 @@ class Notifier {
       case Role.team:
         if (state.team != null) {
           q = db.collection('commandes').where('equipe', isEqualTo: state.team);
+          // Commandes libres : toutes les equipes sont prevenues.
+          _paySub = db
+              .collection('commandes')
+              .where('equipe', isNull: true)
+              .snapshots()
+              .skip(1)
+              .listen((snap) {
+            for (final c in snap.docChanges) {
+              final d = c.doc.data();
+              if (c.type == DocumentChangeType.added && d != null) {
+                _show(ar ? 'طلب جديد متاح' : 'Nouvelle commande libre',
+                    '${d['numero']} · ${d['service'] ?? ''} · ${d['quartier'] ?? ''}');
+              }
+            }
+          }, onError: (_) {});
         }
       case Role.client:
         if (uid != null) {
@@ -109,7 +124,7 @@ class Notifier {
                     ? (ar ? 'طلب عرض سعر جديد' : 'Nouvelle demande de devis')
                     : (ar ? 'طلب جديد' : 'Nouvelle commande'),
                 '$num · ${cat ?? ''} · ${d['nom'] ?? ''}');
-          } else if (role == Role.team) {
+          } else if (role == Role.team && d['prisLibre'] != true) {
             _show(ar ? 'مهمة جديدة' : 'Nouvelle mission affectée',
                 '$num · ${d['service'] ?? ''} · ${d['quartier'] ?? ''}');
           }

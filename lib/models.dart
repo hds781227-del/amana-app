@@ -41,6 +41,9 @@ const activeStatuses = {
 
 const teams = ['A', 'B', 'C', 'D'];
 
+/// Commandes qu'une equipe peut prendre elle-meme (commandes libres).
+const claimableStatuses = {'nouvelle', 'attente_affectation'};
+
 const paymentModes = {
   'especes': Label('Espèces', 'نقدًا'),
   'airtel': Label('Airtel Money', 'Airtel Money'),

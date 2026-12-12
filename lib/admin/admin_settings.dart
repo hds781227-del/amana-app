@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../finance.dart';
+import '../location.dart';
 import '../models.dart';
 import '../quartiers.dart';
 import '../staff/common.dart';
@@ -283,6 +284,13 @@ class QuartiersView extends StatelessWidget {
           },
         ),
       ]),
+      const Padding(
+        padding: EdgeInsets.only(top: 10),
+        child: Text(
+            "Pour que l'appli reconnaisse le vrai quartier du client, donnez à chaque quartier un point GPS : "
+            "sur place, menu ⋮ > « ma position actuelle », ou copiez les coordonnées depuis Google Maps.",
+            style: TextStyle(color: AppColors.muted)),
+      ),
       sectionTitle('Quartiers signalés par les clients'),
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _db
@@ -325,16 +333,57 @@ class QuartiersView extends StatelessWidget {
               title: Text('${q['nom']}',
                   style: TextStyle(
                       color: q['actif'] == false ? AppColors.muted : null)),
-              subtitle: Text('${q['ville'] ?? defaultCity}'),
-              leading: IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: () async {
-                  final n = await askText(context, 'Modifier le quartier',
-                      initial: '${q['nom']}');
-                  if (n != null && n.isNotEmpty) {
-                    await QuartierService.save(id: '${q['id']}', nom: n);
+              subtitle: Text('${q['ville'] ?? defaultCity} · '
+                  '${q['position'] == null ? 'sans point GPS' : 'point GPS enregistré'}',
+                  style: TextStyle(
+                      color: q['position'] == null
+                          ? AppColors.orange
+                          : const Color(0xFF2E7D4F))),
+              leading: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (v) async {
+                  final id = '${q['id']}';
+                  if (v == 'nom') {
+                    final n = await askText(context, 'Modifier le quartier',
+                        initial: '${q['nom']}');
+                    if (n != null && n.isNotEmpty) {
+                      await QuartierService.save(id: id, nom: n);
+                    }
+                  } else if (v == 'ici') {
+                    final loc = await detectLocation();
+                    if (loc == null) {
+                      if (context.mounted) {
+                        snack(context, 'Position GPS indisponible', error: true);
+                      }
+                      return;
+                    }
+                    await QuartierService.setPosition(
+                        id, loc.latitude, loc.longitude);
+                    if (context.mounted) {
+                      snack(context, 'Point GPS de ${q['nom']} enregistré');
+                    }
+                  } else if (v == 'coord') {
+                    final t = await askText(context, 'Coordonnées GPS',
+                        label: 'ex. 12.1135, 15.0510 (copiées de Google Maps)');
+                    final m = RegExp(r'(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)')
+                        .firstMatch(t ?? '');
+                    if (m == null) return;
+                    await QuartierService.setPosition(id,
+                        double.parse(m.group(1)!), double.parse(m.group(2)!));
+                  } else if (v == 'effacer') {
+                    await QuartierService.setPosition(id, null, null);
                   }
                 },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'nom', child: Text('Renommer')),
+                  PopupMenuItem(
+                      value: 'ici',
+                      child: Text('Point GPS = ma position actuelle')),
+                  PopupMenuItem(
+                      value: 'coord', child: Text('Saisir des coordonnées GPS')),
+                  PopupMenuItem(
+                      value: 'effacer', child: Text('Effacer le point GPS')),
+                ],
               ),
               trailing: Switch(
                 value: q['actif'] != false,

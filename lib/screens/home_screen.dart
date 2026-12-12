@@ -4,6 +4,8 @@ import '../app_state.dart';
 import '../catalog.dart';
 import '../l10n.dart';
 import '../location.dart';
+import '../quartier_detect.dart';
+import '../quartiers.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -25,6 +27,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   ClientLocation? _location;
+  DetectedQuartier? _detected;
   bool _locating = true;
 
   @override
@@ -39,9 +42,16 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       loc = await detectLocation();
     } catch (_) {}
+    DetectedQuartier? det;
+    if (loc != null) {
+      try {
+        det = await detectQuartier(loc, await QuartierService.active().first);
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _location = loc;
+      _detected = det;
       _locating = false;
     });
   }
@@ -186,9 +196,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         : tr(context, 'yourPosition'),
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
-              subtitle: Text('${client['quartier'] ?? ''}, $defaultCity',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, color: AppColors.navy)),
+              subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        loc == null
+                            ? '${client['quartier'] ?? ''}, $defaultCity'
+                            : _detected != null
+                                ? '${_detected!.nom}, $defaultCity'
+                                : pick(context, 'Position GPS reçue ($loc)',
+                                    'تم استلام الموقع ($loc)'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, color: AppColors.navy)),
+                    if (loc != null &&
+                        normalizeName(_detected?.nom ?? '') !=
+                            normalizeName('${client['quartier'] ?? ''}'))
+                      Text(
+                          pick(context,
+                              'Quartier de votre profil : ${client['quartier'] ?? ''}',
+                              'حي ملفك: ${client['quartier'] ?? ''}'),
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.muted)),
+                  ]),
               trailing: _locating
                   ? const SizedBox(
                       width: 20,

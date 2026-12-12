@@ -19,6 +19,10 @@ class AppState extends ChangeNotifier {
 
   /// Fiche du client connecte (clients/{uid}).
   Map<String, dynamic>? client;
+
+  /// Client saisi par la direction pour une commande recue par telephone.
+  /// Tant qu'il est rempli, les ecrans de commande travaillent pour lui.
+  Map<String, dynamic>? phoneClient;
   StreamSubscription<User?>? _authSub;
 
   String? get lang => _lang;
