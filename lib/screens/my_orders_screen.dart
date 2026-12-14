@@ -7,6 +7,7 @@ import '../models.dart';
 import '../orders.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'searching_screen.dart';
 
 /// Espace client : ses propres commandes uniquement.
 class MyOrdersScreen extends StatelessWidget {
@@ -64,6 +65,11 @@ class ClientOrderScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: Text('${o['numero']}')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
+            if (waitingStatuses.contains(o['statut'])) ...[
+              SearchingRipple(
+                  position: o['position'] as Map<String, dynamic>?, height: 200),
+              const SizedBox(height: 8),
+            ],
             ClientStatusBanner(o),
             Card(
               child: Padding(
@@ -173,6 +179,12 @@ class ClientStatusBanner extends StatelessWidget {
           Icons.cleaning_services,
           pick(context, 'Prestation en cours', 'الخدمة جارية'),
           pick(context, 'L\'équipe $team est chez vous.', 'الفريق $team عندك.')),
+      'absent' => (
+          const Color(0xFFFFEBEE),
+          Icons.person_off,
+          pick(context, 'L\'équipe ne vous a pas trouvé', 'لم يجدك الفريق'),
+          pick(context, 'La direction va vous rappeler pour convenir d\'un nouveau passage.',
+              'ستتصل بك الإدارة لتحديد موعد جديد.')),
       'terminee' => (
           const Color(0xFFE3F2FD),
           Icons.task_alt,

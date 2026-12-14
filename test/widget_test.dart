@@ -237,6 +237,11 @@ void main() {
       expect(normalizeName('Ardep-Djoumal'), normalizeName('ardep djoumal'));
       expect(normalizeName('Amriguébé'), 'amriguebe');
     });
+    test('pas de correspondance approximative (14/12)', () {
+      // "Mour" ou un nom qui contient seulement une partie : rien.
+      expect(matchQuartier(lat: 0, lng: 0, quartiers: qs, placeNames: ['Mour']), isNull);
+      expect(matchQuartier(lat: 0, lng: 0, quartiers: qs, placeNames: ['Moursalville']), isNull);
+    });
     test('rien de reconnu', () {
       expect(matchQuartier(lat: 0, lng: 0, quartiers: qs), isNull);
     });

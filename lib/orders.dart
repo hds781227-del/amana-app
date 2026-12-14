@@ -14,6 +14,9 @@ import 'models.dart';
 /// Firestore l'enverra automatiquement des que la connexion revient.
 enum SendStatus { sent, queued }
 
+/// Resultat de "Je prends cette commande" (message clair, remarque 34).
+enum ClaimResult { ok, taken, denied, offline, error }
+
 /// Acces aux commandes, paiements, depenses et photos dans Firestore.
 class OrderService {
   static final _db = FirebaseFirestore.instance;
@@ -33,7 +36,11 @@ class OrderService {
 
   static Map<String, dynamic>? position(ClientLocation? loc) => loc == null
       ? null
-      : {'lat': loc.latitude, 'lng': loc.longitude};
+      : {
+          'lat': loc.latitude,
+          'lng': loc.longitude,
+          if (loc.accuracy != null) 'precision': loc.accuracy!.round(),
+        };
 
   /// Ajoute une entree au journal de la commande (tracabilite).
   static void _log(WriteBatch b, DocumentReference ref, String action,
@@ -202,7 +209,7 @@ class OrderService {
 
   /// Une equipe prend une commande libre. Transaction : si deux equipes
   /// touchent en meme temps, une seule l'obtient.
-  static Future<bool> claim(DocumentReference<Map<String, dynamic>> ref,
+  static Future<ClaimResult> claim(DocumentReference<Map<String, dynamic>> ref,
       String team, String agent) async {
     try {
       await _db.runTransaction((tx) async {
@@ -239,9 +246,27 @@ class OrderService {
           'le': FieldValue.serverTimestamp(),
         });
       });
-      return true;
+      return ClaimResult.ok;
+    } on StateError {
+      return ClaimResult.taken;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        // Une autre equipe l'a prise entre-temps : la commande n'est plus
+        // lisible par nous, mais sa trace "deja prise" l'est.
+        try {
+          final t = await _db.collection('prises').doc(ref.id).get();
+          if (t.exists && t.data()?['equipe'] != team) return ClaimResult.taken;
+        } catch (_) {}
+      }
+      return switch (e.code) {
+        'permission-denied' => ClaimResult.denied,
+        'unavailable' || 'deadline-exceeded' => ClaimResult.offline,
+        // Conflit de transaction : une autre equipe a ete plus rapide.
+        'aborted' || 'failed-precondition' => ClaimResult.taken,
+        _ => ClaimResult.error,
+      };
     } catch (_) {
-      return false;
+      return ClaimResult.error;
     }
   }
 

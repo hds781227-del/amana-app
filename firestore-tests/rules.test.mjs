@@ -203,6 +203,19 @@ await t('equipe ne supprime pas un paiement', assertFails(teamA.doc('paiements/P
 await t('direction supprime un paiement', assertSucceeds(payRef.delete()));
 await t('direction supprime une position', assertSucceeds(boss.doc('positionsEquipes/A').delete()));
 
+// --- 1.5.0 : client absent, remplacement par la direction
+const c7 = client.batch();
+c7.set(client.doc('commandes/AN-ABS'), order('AN-ABS', { categorie: 'nadif', reductionPct: 0, reduction: 0, total: 120000 }));
+c7.set(client.doc('commandes/AN-ABS/journal/j'), { action: 'créée', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
+await t('client commande (absent)', assertSucceeds(c7.commit()));
+await t('equipe B prend la commande', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ equipe: 'B', statut: 'acceptee', agentNom: 'Zara', prisLibre: true })));
+await t('equipe B ne declare pas absent avant d etre en route', assertFails(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
+await t('equipe B en route', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'en_route' })));
+await t('equipe B declare le client absent', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
+await t('equipe B ne repasse pas en cours apres absent', assertFails(teamB.doc('commandes/AN-ABS').update({ statut: 'en_cours' })));
+await t('direction reaffecte a A (remplace B)', assertSucceeds(boss.doc('commandes/AN-ABS').update({ equipe: 'A', statut: 'affectee', agentNom: null, equipesPrecedentes: FV.arrayUnion('B') })));
+await t('equipe B ne voit plus la commande remplacee', assertFails(teamB.doc('commandes/AN-ABS').get()));
+
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

@@ -137,7 +137,7 @@ class TeamMapView extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.all(8),
                 child: Text(
-                    'La position est envoyée toutes les 3 minutes quand l\'espace équipe est ouvert sur le téléphone.',
+                    'Position en temps réel : envoyée chaque minute quand l\'équipe se déplace (au moins toutes les 5 minutes), même appli fermée, tant que la localisation et les données du téléphone sont activées.',
                     style: TextStyle(color: AppColors.muted)),
               ),
             ]),

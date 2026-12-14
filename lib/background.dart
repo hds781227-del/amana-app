@@ -3,15 +3,23 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:geolocator/geolocator.dart';
 
 import 'alarm.dart';
 import 'firebase_options.dart';
+import 'team/team_tracker.dart';
 
 /// Service Android permanent (gratuit, decision du 14/12) : garde l'ecoute
 /// des nouvelles commandes meme quand l'appli est fermee, pour les comptes
 /// equipe et direction. Une petite notification fixe le signale.
 class BackgroundWatch {
+  /// Position des equipes (et rappel de sonnerie une fois sur deux).
+  static const positionEvery = Duration(minutes: 1);
+
   static bool get supported => Platform.isAndroid;
+
+  static Future<bool> get running async =>
+      supported && await FlutterForegroundTask.isRunningService;
 
   static Future<bool> start({required String role, String? team, bool ar = false}) async {
     if (!supported) return false;
@@ -29,7 +37,7 @@ class BackgroundWatch {
             showNotification: false, playSound: false),
         foregroundTaskOptions: ForegroundTaskOptions(
           eventAction: ForegroundTaskEventAction.repeat(
-              OrderAlarm.remindEvery.inMilliseconds),
+              positionEvery.inMilliseconds),
           autoRunOnBoot: true,
           autoRunOnMyPackageReplaced: true,
           allowWakeLock: true,
@@ -47,9 +55,24 @@ class BackgroundWatch {
       if (await FlutterForegroundTask.isRunningService) {
         r = await FlutterForegroundTask.restartService();
       } else {
+        // Equipes : aussi la position (si la localisation est autorisee).
+        var location = false;
+        if (role == 'team') {
+          try {
+            var p = await Geolocator.checkPermission();
+            if (p == LocationPermission.denied) {
+              p = await Geolocator.requestPermission();
+            }
+            location = p == LocationPermission.whileInUse ||
+                p == LocationPermission.always;
+          } catch (_) {}
+        }
         r = await FlutterForegroundTask.startService(
           serviceId: 4242,
-          serviceTypes: [ForegroundServiceTypes.remoteMessaging],
+          serviceTypes: [
+            ForegroundServiceTypes.remoteMessaging,
+            if (location) ForegroundServiceTypes.location,
+          ],
           notificationTitle: title,
           notificationText: text,
           callback: startWatchCallback,
@@ -79,6 +102,8 @@ void startWatchCallback() {
 
 class _WatchHandler extends TaskHandler {
   OrderAlarm? _alarm;
+  PositionSender? _position;
+  int _tick = 0;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -102,11 +127,19 @@ class _WatchHandler extends TaskHandler {
       _alarm = OrderAlarm(plugin,
           role: role, team: (team ?? '').isEmpty ? null : team, ar: ar)
         ..start(ownTimer: false);
+      if (role == 'team' && (team ?? '').isNotEmpty) {
+        _position = PositionSender(team!)..start();
+        await _position!.send(force: true);
+      }
     } catch (_) {}
   }
 
   @override
-  void onRepeatEvent(DateTime timestamp) => _alarm?.remind();
+  void onRepeatEvent(DateTime timestamp) {
+    _tick++;
+    if (_tick.isEven) _alarm?.remind(); // toutes les 2 minutes
+    _position?.send();
+  }
 
   @override
   void onNotificationPressed() => FlutterForegroundTask.launchApp();
@@ -114,5 +147,6 @@ class _WatchHandler extends TaskHandler {
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _alarm?.stop();
+    _position?.stop();
   }
 }

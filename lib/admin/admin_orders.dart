@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'package:material_ui/material_ui.dart';
 
 import '../finance.dart';
@@ -8,7 +9,11 @@ import '../theme.dart';
 import '../ui.dart';
 import 'admin_data.dart';
 import 'admin_tools.dart';
-import '../team/team_home.dart' show askArrivalTime;
+import 'package:printing/printing.dart';
+
+import '../planning.dart';
+import '../team/team_home.dart' show askArrivalTime, DayPlanTable;
+import 'plan_pdf.dart';
 
 class OrdersAdminView extends StatefulWidget {
   final AdminData data;
@@ -180,12 +185,17 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
     if (team == null) return;
     if (!await _confirmConflicts(team, asDate(o['dateIntervention']))) return;
     final reassign = o['equipe'] != null;
+    final previous = o['equipe'];
     await _do({
       'equipe': team,
       'statut': 'affectee',
       'agentNom': null,
+      'heurePassage': null,
       'affecteeLe': DateTime.now(),
-    }, reassign ? 'Réaffectée à l\'équipe $team' : 'Affectée à l\'équipe $team');
+      // L'ancienne equipe voit "Remplacé" dans le planning (14/12).
+      if (reassign && previous != team)
+        'equipesPrecedentes': FieldValue.arrayUnion([previous]),
+    }, reassign ? 'Réaffectée à l\'équipe $team (remplace $previous)' : 'Affectée à l\'équipe $team');
   }
 
   Future<void> _changeDate(Map<String, dynamic> o) async {
@@ -448,17 +458,30 @@ class PlanningView extends StatefulWidget {
 class _PlanningViewState extends State<PlanningView> {
   DateTime _day = DateTime.now();
 
+  Future<void> _pdf(String team, List<PlanRow> rows) async {
+    try {
+      final bytes = await planningPdf(team: team, day: _day, rows: rows);
+      await Printing.sharePdf(
+          bytes: bytes,
+          filename:
+              'planning-equipe-$team-${_day.year}-${_day.month.toString().padLeft(2, '0')}-${_day.day.toString().padLeft(2, '0')}.pdf');
+    } catch (e) {
+      if (mounted) snack(context, '$e', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final key = dayKey(_day);
-    final ofDay = [
+    final maps = widget.data.orderMaps;
+    bool sameDay(DateTime? d) =>
+        d != null && d.year == _day.year && d.month == _day.month && d.day == _day.day;
+    final unassigned = [
       for (final d in widget.data.orders)
-        if (asDate(d.f('dateIntervention')) != null &&
-            dayKey(asDate(d.f('dateIntervention'))!) == key &&
-            d.f('statut') != 'annulee')
+        if (d.f('equipe') == null &&
+            d.f('statut') != 'annulee' &&
+            sameDay(planDay(d.data())))
           d
-    ]..sort((a, b) => asDate(a.f('dateIntervention'))!
-        .compareTo(asDate(b.f('dateIntervention'))!));
+    ];
     final ml = MaterialLocalizations.of(context);
     return ListView(padding: const EdgeInsets.all(12), children: [
       Row(children: [
@@ -485,21 +508,23 @@ class _PlanningViewState extends State<PlanningView> {
             onPressed: () =>
                 setState(() => _day = _day.add(const Duration(days: 1)))),
       ]),
-      for (final t in [...teams, null]) ...[
-        sectionTitle(t == null ? 'Non affectées' : 'Équipe $t'),
-        ...[
-          for (final d in ofDay)
-            if (d.f('equipe') == t) OrderTile(doc: d, data: widget.data)
-        ].let((l) => l.isEmpty
-            ? [
-                const Text('—', style: TextStyle(color: AppColors.muted))
-              ]
-            : l),
+      sectionTitle('Non affectées'),
+      if (unassigned.isEmpty)
+        const Text('—', style: TextStyle(color: AppColors.muted)),
+      for (final d in unassigned) OrderTile(doc: d, data: widget.data),
+      for (final t in teams) ...[
+        Row(children: [
+          Expanded(child: sectionTitle('Équipe $t')),
+          TextButton.icon(
+            onPressed: () => _pdf(t, teamDayPlan(maps, t, _day)),
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text('PDF A5'),
+          ),
+        ]),
+        DayPlanTable(rows: teamDayPlan(maps, t, _day), forTeam: t),
       ],
     ]);
   }
 }
 
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
-}
+

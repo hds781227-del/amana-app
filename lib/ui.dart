@@ -19,6 +19,7 @@ Color statusColor(Object? s) => switch (s) {
   'affectee' || 'acceptee' => AppColors.navy,
   'en_route' || 'arrivee' || 'en_cours' => const Color(0xFF2E7BCF),
   'terminee' => const Color(0xFF2E7D4F),
+  'absent' => const Color(0xFFB71C1C),
   _ => AppColors.muted,
 };
 

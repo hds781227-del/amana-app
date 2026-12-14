@@ -10,6 +10,7 @@ const orderStatuses = [
   'arrivee',
   'en_cours',
   'terminee',
+  'absent',
   'annulee',
 ];
 
@@ -23,7 +24,25 @@ const statusLabels = {
   'en_cours': Label('Prestation en cours', 'الخدمة جارية'),
   'terminee': Label('Terminée', 'منتهية'),
   'annulee': Label('Annulée', 'ملغاة'),
+  // Client absent a l'arrivee de l'equipe : retour a la direction (14/12).
+  'absent': Label('Client absent', 'العميل غائب'),
 };
+
+/// Missions qu'une equipe a prises et doit terminer avant d'en prendre une
+/// autre (regle du 14/12 ; la direction peut toujours affecter en plus).
+const busyStatuses = {'acceptee', 'en_route', 'arrivee', 'en_cours'};
+
+/// Creneaux du planning quotidien (document de la direction, 14/12) :
+/// 2 h par prestation, 30 min de deplacement, pause 12h30-13h00.
+const daySlots = [
+  ('08:00', '10:00'),
+  ('10:30', '12:30'),
+  ('13:00', '15:00'),
+  ('15:30', '17:30'),
+];
+
+/// Creneaux de reserve "selon disponibilite" (prestations 5 et 6).
+const reserveSlots = [('17:30', '19:30'), ('19:30', '21:30')];
 
 /// Statuts que l'equipe peut donner elle-meme, dans l'ordre du terrain.
 const teamStatusFlow = ['en_route', 'arrivee', 'en_cours', 'terminee'];

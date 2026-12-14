@@ -199,19 +199,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                         loc == null
                             ? '${client['quartier'] ?? ''}, $defaultCity'
-                            : _detected != null
-                                ? '${_detected!.nom}, $defaultCity'
-                                : pick(context, 'Position GPS reçue ($loc)',
-                                    'تم استلام الموقع ($loc)'),
+                            : pick(
+                                context,
+                                'Position GPS : $loc${loc.accuracy == null ? '' : ' (± ${loc.accuracy!.round()} m)'}',
+                                'الموقع: $loc${loc.accuracy == null ? '' : ' (± ${loc.accuracy!.round()} م)'}'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, color: AppColors.navy)),
-                    if (loc != null &&
-                        normalizeName(_detected?.nom ?? '') !=
-                            normalizeName('${client['quartier'] ?? ''}'))
+                    if (loc != null)
                       Text(
-                          pick(context,
-                              'Quartier de votre profil : ${client['quartier'] ?? ''}',
-                              'حي ملفك: ${client['quartier'] ?? ''}'),
+                          _detected != null
+                              ? pick(context, 'Quartier : ${_detected!.nom} · nos équipes viennent à ces coordonnées',
+                                  'الحي: ${_detected!.nom} · فرقنا تأتي إلى هذه الإحداثيات')
+                              : pick(context, 'Nos équipes viennent exactement à ces coordonnées',
+                                  'فرقنا تأتي بالضبط إلى هذه الإحداثيات'),
                           style: const TextStyle(
                               fontSize: 12, color: AppColors.muted)),
                   ]),

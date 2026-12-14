@@ -13,6 +13,7 @@ import '../quartiers.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'done_screen.dart';
+import 'searching_screen.dart';
 import 'gps_screen.dart';
 
 /// Finalisation : date, adresse (quartier, adresse, repere), paiement.
@@ -132,13 +133,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final error = tr(context, 'sendError');
     final langue = Localizations.localeOf(context).languageCode;
     setState(() => _sending = true);
+    // Position fraiche et precise au moment d'envoyer (remarque 39).
+    ClientLocation? fresh;
+    if (_phone == null) {
+      try {
+        fresh = await detectLocation(ask: false)
+            .timeout(const Duration(seconds: 25), onTimeout: () => null);
+      } catch (_) {}
+    }
+    final phonePos = fresh ?? widget.location;
+    final where = _phone != null || _place == 'autre' ? null : phonePos;
     try {
       final (status, numero) = await OrderService.create(
         client: _client,
         byDirection: _phone != null,
         detectedQuartier: _detected?.nom,
         place: _place ?? (_phone != null ? 'telephone' : 'ici'),
-        clientPosition: widget.location,
+        clientPosition: phonePos,
         category: widget.category,
         service: widget.service,
         lines: widget.lines,
@@ -155,7 +166,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         address: _address.text.trim(),
         landmark: _landmark.text.trim(),
         payment: _payment,
-        location: _interventionLocation,
+        location: where,
         langue: langue,
       );
       if (!mounted) return;
@@ -163,7 +174,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           status == SendStatus.sent ? (sentTitle, sentBody) : queued;
       Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(
-              builder: (_) => DoneScreen(title: title, body: '$numero\n\n$body')),
+              builder: (_) => _phone != null
+                  ? DoneScreen(title: title, body: '$numero\n\n$body')
+                  : SearchingScreen(
+                      orderId: numero, queued: status != SendStatus.sent)),
           (r) => r.isFirst);
     } on FirebaseException catch (e) {
       if (!mounted) return;

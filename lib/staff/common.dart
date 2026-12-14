@@ -50,7 +50,9 @@ class ClientCard extends StatelessWidget {
             infoRow(pick(context, 'Adresse', 'العنوان'), '${o['adresse']}'),
           if ('${o['repere'] ?? ''}'.isNotEmpty)
             infoRow(pick(context, 'Repère', 'علامة مميزة'), '${o['repere']}'),
-          infoRow('GPS', pos == null ? '—' : '${pos['lat']}, ${pos['lng']}'),
+          infoRow('GPS', pos == null
+              ? '—'
+              : '${pos['lat']}, ${pos['lng']}${pos['precision'] == null ? '' : ' (± ${pos['precision']} m)'}'),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(

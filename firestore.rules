@@ -99,6 +99,8 @@ service cloud.firestore {
         || (before == 'en_route' && after == 'arrivee')
         || (before == 'arrivee' && after == 'en_cours')
         || (before == 'en_cours' && after == 'terminee')
+        // Client absent a l'arrivee : la commande revient a la direction.
+        || ((before == 'en_route' || before == 'arrivee') && after == 'absent')
         || (before == after && before != 'affectee'
             && before != 'terminee' && before != 'annulee');
     }

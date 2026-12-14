@@ -23,6 +23,19 @@ String normalizeName(String s) {
   return out.replaceAll(RegExp(r"[^a-z0-9]"), '');
 }
 
+/// Suites de mots consecutifs normalisees : "Quartier Ardep Djoumal" ->
+/// {quartier, ardep, djoumal, quartierardep, ardepdjoumal, ...}.
+Set<String> _wordRuns(String s) {
+  final words = [
+    for (final w in s.split(RegExp(r'[\s\-_,./]+')))
+      if (normalizeName(w).isNotEmpty) normalizeName(w)
+  ];
+  return {
+    for (var i = 0; i < words.length; i++)
+      for (var j = i + 1; j <= words.length; j++) words.sublist(i, j).join()
+  };
+}
+
 /// Distance en metres entre deux points GPS.
 double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
   const r = 6371000.0;
@@ -35,7 +48,9 @@ double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
 }
 
 /// Rayon au-dela duquel le point d'un quartier n'est plus considere.
-const quartierRadiusMeters = 2500.0;
+/// Rayon autour du point GPS d'un quartier (resserre le 14/12 : un
+/// quartier faux est pire que pas de quartier).
+const quartierRadiusMeters = 1200.0;
 
 /// 1) Quartier dont le point GPS (enregistre par la direction) est le plus
 ///    proche, a moins de 2,5 km.
@@ -62,13 +77,16 @@ DetectedQuartier? matchQuartier({
   if (best != null && bestD <= quartierRadiusMeters) {
     return DetectedQuartier(best['id'] as String?, '${best['nom']}');
   }
+  // Nom donne par le service de localisation : seulement s'il nomme
+  // clairement un de nos quartiers (plus de correspondance approximative).
   for (final name in placeNames) {
     final n = normalizeName(name);
-    if (n.length < 3) continue;
+    if (n.length < 4) continue;
     for (final q in quartiers) {
       final qn = normalizeName('${q['nom']}');
       if (qn.isEmpty) continue;
-      if (qn == n || n.contains(qn) || qn.contains(n)) {
+      // Nom exact, ou mots entiers dans le nom ("Quartier Moursal").
+      if (qn == n || (qn.length >= 5 && _wordRuns(name).contains(qn))) {
         return DetectedQuartier(q['id'] as String?, '${q['nom']}');
       }
     }

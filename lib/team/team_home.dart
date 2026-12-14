@@ -13,6 +13,7 @@ import '../orders.dart';
 import '../staff/common.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../planning.dart';
 import 'team_board.dart';
 import 'team_tracker.dart';
 
@@ -48,23 +49,62 @@ Widget bigButton(String text, IconData icon, VoidCallback? onPressed,
 
 /// Demande l'heure de passage (facultative). Renvoie "HH:MM", '' pour
 /// "pas d'heure", ou null si annule.
-Future<String?> askArrivalTime(BuildContext context, {String? current}) async {
+Future<String?> askArrivalTime(BuildContext context,
+    {String? current, String? suggested}) async {
+  String h(String v) => v.replaceAll(':', ' h ');
   final choice = await showDialog<String>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => SimpleDialog(
       title: Text(pick(context, 'Heure de passage chez le client',
           'موعد المرور عند العميل')),
-      content: Text(pick(context,
-          'Facultatif. Le client sera prévenu de l\'heure à laquelle vous passerez.',
-          'اختياري. سيتم إبلاغ العميل بموعد مروركم.')),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(c, ''),
-            child: Text(pick(context, 'Pas maintenant', 'ليس الآن'))),
-        ElevatedButton(
-            style: ElevatedButton.styleFrom(minimumSize: const Size(120, 48)),
-            onPressed: () => Navigator.pop(c, 'pick'),
-            child: Text(pick(context, 'Choisir l\'heure', 'اختيار الساعة'))),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(pick(context,
+              'Facultatif. Le client sera prévenu de l\'heure à laquelle vous passerez.',
+              'اختياري. سيتم إبلاغ العميل بموعد مروركم.')),
+        ),
+        for (var i = 0; i < daySlots.length + reserveSlots.length; i++)
+          () {
+            final slot = [...daySlots, ...reserveSlots][i];
+            final reserve = i >= daySlots.length;
+            final isSuggested = slot.$1 == suggested;
+            return SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, slot.$1),
+              child: Row(children: [
+                Icon(isSuggested ? Icons.star : Icons.schedule,
+                    color: isSuggested ? AppColors.orange : AppColors.navy),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      reserve
+                          ? pick(context, 'Réserve : ${h(slot.$1)}', 'احتياط: ${h(slot.$1)}')
+                          : pick(context, 'Créneau ${i + 1} : ${h(slot.$1)} – ${h(slot.$2)}',
+                              'الفترة ${i + 1}: ${h(slot.$1)} – ${h(slot.$2)}'),
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: isSuggested ? FontWeight.w800 : FontWeight.w500)),
+                ),
+                if (isSuggested)
+                  Text(pick(context, 'libre', 'متاح'),
+                      style: const TextStyle(color: AppColors.orange)),
+              ]),
+            );
+          }(),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(c, 'pick'),
+          child: Row(children: [
+            const Icon(Icons.edit_calendar, color: AppColors.navy),
+            const SizedBox(width: 10),
+            Text(pick(context, 'Autre heure…', 'ساعة أخرى…'),
+                style: const TextStyle(fontSize: 17)),
+          ]),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(c, ''),
+          child: Text(pick(context, 'Pas maintenant', 'ليس الآن'),
+              style: const TextStyle(fontSize: 16, color: AppColors.muted)),
+        ),
       ],
     ),
   );
@@ -80,6 +120,22 @@ Future<String?> askArrivalTime(BuildContext context, {String? current}) async {
   if (t == null) return null;
   return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 }
+
+/// Message clair selon le resultat de "Je prends" (remarque 34).
+String claimMessage(BuildContext context, ClaimResult r) => switch (r) {
+      ClaimResult.ok => pick(context, 'Commande prise par votre équipe. Bonne route !',
+          'تم أخذ الطلب لفريقك. طريق موفق!'),
+      ClaimResult.taken => pick(context, 'Trop tard : une autre équipe a déjà pris cette commande.',
+          'متأخر: فريق آخر أخذ هذا الطلب.'),
+      ClaimResult.denied => pick(context,
+          'Refusé par le serveur : la direction doit publier les dernières règles Firestore. Prévenez la direction.',
+          'رفض الخادم: يجب على الإدارة نشر آخر قواعد Firestore.'),
+      ClaimResult.offline => pick(context,
+          'Pas de connexion internet. Vérifiez les données mobiles puis réessayez.',
+          'لا يوجد اتصال بالإنترنت. تحقق من البيانات ثم أعد المحاولة.'),
+      ClaimResult.error => pick(context, 'Erreur inattendue, réessayez dans un instant.',
+          'خطأ غير متوقع، أعد المحاولة بعد قليل.'),
+    };
 
 /// Espace equipe : un compte partage par equipe (A, B, C, D, AUTO).
 /// Voit les commandes libres (toutes les equipes) et ses propres missions.
@@ -144,23 +200,31 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
               doc: d,
               team: team,
               agent: () => _agent,
+              busy: () => _busy,
+              teamOrders: () => _mine,
               chooseAgent: () => _chooseAgent(team))));
 
+  /// Regle du 14/12 : une mission prise doit etre terminee avant d'en
+  /// prendre une autre.
+  List<Map<String, dynamic>> _mine = const [];
+  bool get _busy => _mine.any((o) => busyStatuses.contains(o['statut']));
+
   Future<void> _claim(Doc d, String team) async {
+    if (_busy) {
+      snack(context, pick(context,
+          'Terminez d\'abord votre mission en cours avant d\'en prendre une autre.',
+          'أنهِ مهمتك الحالية أولًا قبل أخذ مهمة أخرى.'), error: true);
+      return;
+    }
     final agent = _agent ?? await _chooseAgent(team);
     if (agent == null || !mounted) return;
-    final ok = await OrderService.claim(d.reference, team, agent);
+    final r = await OrderService.claim(d.reference, team, agent);
     if (!mounted) return;
-    snack(
-        context,
-        ok
-            ? pick(context, 'Commande prise par votre équipe. Bonne route !',
-                'تم أخذ الطلب لفريقك. طريق موفق!')
-            : pick(context, 'Trop tard : une autre équipe a déjà pris cette commande.',
-                'متأخر: فريق آخر أخذ هذا الطلب.'),
-        error: !ok);
+    final ok = r == ClaimResult.ok;
+    snack(context, claimMessage(context, r), error: !ok);
     if (!ok) return;
-    final h = await askArrivalTime(context);
+    final h = await askArrivalTime(context,
+        suggested: nextFreeSlot(_mine, team, DateTime.now()));
     if (h != null && h.isNotEmpty) {
       OrderService.setArrivalTime(d.reference, h, agent).ignore();
     }
@@ -283,6 +347,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                     ],
                     teamOrders: [for (final d in snap.data!) AdminData.withId(d)],
                   );
+                  _mine = board.all;
                   List<Doc> back(List<Map<String, dynamic>> l) => [
                         for (final o in l)
                           if (docs[o['id']] != null) docs[o['id']]!
@@ -368,6 +433,8 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                 style: _mid),
           ),
         ),
+      sectionTitle(pick(context, 'Mon planning du jour', 'برنامجي اليوم')),
+      DayPlanTable(rows: teamDayPlan(board.all, team, now), big: true),
       const SizedBox(height: 8),
       Wrap(children: [
         BigStat(pick(context, 'Disponibles', 'المتاحة'), '${pool.length}',
@@ -609,10 +676,19 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
             Text(amountText(context, o), style: priceStyle.copyWith(fontSize: 20)),
             Text('N° ${o['numero'] ?? d.id}',
                 style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-            if (free)
+            if (free && !_busy)
               bigButton(pick(context, 'JE PRENDS CETTE COMMANDE', 'آخذ هذا الطلب'),
                   Icons.pan_tool_alt, () => _claim(d, team),
                   color: AppColors.orange),
+            if (free && _busy)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    pick(context, '🔒 Terminez d\'abord votre mission en cours pour prendre celle-ci.',
+                        '🔒 أنهِ مهمتك الحالية أولًا لأخذ هذه.'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.muted)),
+              ),
             if (!free && activeStatuses.contains(o['statut'])) ...[
               Row(children: [
                 Expanded(
@@ -742,12 +818,16 @@ class MissionScreen extends StatefulWidget {
   final String team;
   final String? Function() agent;
   final Future<String?> Function() chooseAgent;
+  final bool Function() busy;
+  final List<Map<String, dynamic>> Function() teamOrders;
   const MissionScreen(
       {super.key,
       required this.doc,
       required this.team,
       required this.agent,
-      required this.chooseAgent});
+      required this.chooseAgent,
+      required this.busy,
+      required this.teamOrders});
 
   @override
   State<MissionScreen> createState() => _MissionScreenState();
@@ -795,24 +875,27 @@ class _MissionScreenState extends State<MissionScreen> {
   Future<void> _setTime(String? current, [String? agent]) async {
     final a = agent ?? await _agent();
     if (a == null || !mounted) return;
-    final h = await askArrivalTime(context, current: current);
+    final h = await askArrivalTime(context,
+        current: current,
+        suggested: nextFreeSlot(widget.teamOrders(), widget.team, DateTime.now()));
     if (h == null || h.isEmpty) return;
     await OrderService.setArrivalTime(widget.doc.reference, h, a);
   }
 
   Future<void> _claim() => _run(() async {
+        if (widget.busy()) {
+          snack(context, pick(context,
+              'Terminez d\'abord votre mission en cours avant d\'en prendre une autre.',
+              'أنهِ مهمتك الحالية أولًا قبل أخذ مهمة أخرى.'), error: true);
+          return;
+        }
         final agent = await _agent();
         if (agent == null) return;
-        final ok = await OrderService.claim(
+        final r = await OrderService.claim(
             widget.doc.reference, widget.team, agent);
         if (!mounted) return;
-        snack(
-            context,
-            ok
-                ? pick(context, 'Commande prise par votre équipe', 'تم أخذ الطلب لفريقك')
-                : pick(context, 'Trop tard : une autre équipe l\'a déjà prise.',
-                    'متأخر: فريق آخر أخذه.'),
-            error: !ok);
+        final ok = r == ClaimResult.ok;
+        snack(context, claimMessage(context, r), error: !ok);
         if (ok) await _setTime(null, agent);
       });
 
@@ -982,6 +1065,43 @@ class _MissionScreenState extends State<MissionScreen> {
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(statusText(context, next)),
               ),
+            if (mine && (st == 'en_route' || st == 'arrivee'))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB71C1C),
+                      minimumSize: const Size.fromHeight(52),
+                      side: const BorderSide(color: Color(0xFFB71C1C), width: 2)),
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              title: Text(pick(context, 'Client absent ?', 'العميل غائب؟')),
+                              content: Text(pick(context,
+                                  'Le client n\'est pas là. La commande revient à la direction et votre équipe est libérée.',
+                                  'العميل غير موجود. يعود الطلب إلى الإدارة ويتحرر فريقك.')),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(c, false),
+                                    child: Text(pick(context, 'Annuler', 'إلغاء'))),
+                                ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                        minimumSize: const Size(120, 48)),
+                                    onPressed: () => Navigator.pop(c, true),
+                                    child: Text(pick(context, 'Confirmer', 'تأكيد'))),
+                              ],
+                            ),
+                          );
+                          if (ok == true) await _next(o, 'absent');
+                        },
+                  icon: const Icon(Icons.person_off),
+                  label: Text(pick(context, 'Client absent', 'العميل غائب'),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                ),
+              ),
             if (mine && working) ...[
               sectionTitle(pick(context, 'Observations', 'ملاحظات')),
               TextField(
@@ -1127,6 +1247,73 @@ class _MissionScreenState extends State<MissionScreen> {
           ]),
         );
       },
+    );
+  }
+}
+
+/// Tableau du planning quotidien (meme presentation que le document de la
+/// direction : N°, client, horaire, telephone, quartier, statut).
+class DayPlanTable extends StatelessWidget {
+  final List<PlanRow> rows;
+  final bool big;
+  final String? forTeam;
+  const DayPlanTable({super.key, required this.rows, this.big = false, this.forTeam});
+
+  @override
+  Widget build(BuildContext context) {
+    final fs = big ? 16.0 : 14.0;
+    final bold = TextStyle(fontSize: fs, fontWeight: FontWeight.w800, color: AppColors.navy);
+    final normal = TextStyle(fontSize: fs, fontWeight: FontWeight.w600);
+    final filled = rows.where((r) => r.order != null).length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(pick(context, '$filled prestation(s) prévue(s) · moyenne 4 par jour',
+                  '$filled خدمة مبرمجة · المعدل 4 يوميًا'),
+              style: const TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 6),
+          for (final r in rows)
+            if (r.label != 'R' || r.order != null)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.border))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 26, child: Text(r.label, style: bold)),
+                  SizedBox(width: big ? 118 : 104, child: Text(r.hours, style: bold)),
+                  Expanded(
+                    child: r.order == null
+                        ? Text(pick(context, 'Libre', 'متاح'),
+                            style: normal.copyWith(color: AppColors.muted))
+                        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${r.order!['nom'] ?? ''}', style: normal),
+                            Text('${r.order!['quartier'] ?? ''} · ${r.order!['telephone'] ?? ''}',
+                                style: TextStyle(fontSize: fs - 2, color: AppColors.muted)),
+                          ]),
+                  ),
+                  if (r.order != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: statusColor(r.order!['statut']),
+                          borderRadius: BorderRadius.circular(6)),
+                      child: Text(planStatus(r.order!, forTeam: forTeam),
+                          style: const TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.w700)),
+                    ),
+                ]),
+              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+                pick(context,
+                    'Pause 12h30 – 13h00 · 30 min de déplacement entre deux prestations',
+                    'استراحة 12:30 – 13:00 · 30 دقيقة تنقل بين خدمتين'),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          ),
+        ]),
+      ),
     );
   }
 }
