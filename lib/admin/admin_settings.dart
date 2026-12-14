@@ -1,3 +1,4 @@
+import '../safe_field.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,20 +72,20 @@ class _ClientsViewState extends State<ClientsView> {
             final list = [
               for (final d in snap.data!.docs)
                 if (_q.isEmpty ||
-                    [d['nom'], d['telephone'], d['quartier']]
+                    [d.f('nom'), d.f('telephone'), d.f('quartier')]
                         .any((v) => '${v ?? ''}'.toLowerCase().contains(_q)))
                   d
-            ]..sort((a, b) => '${a['nom']}'.compareTo('${b['nom']}'));
+            ]..sort((a, b) => '${a.f('nom')}'.compareTo('${b.f('nom')}'));
             return ListView(padding: const EdgeInsets.all(12), children: [
               Text('${list.length} client(s)',
                   style: const TextStyle(color: AppColors.muted)),
               for (final c in list)
                 Card(
                   child: ListTile(
-                    title: Text('${c['nom']}'),
-                    subtitle: Text('${c['telephone']} · ${c['quartier'] ?? ''}'),
+                    title: Text('${c.f('nom')}'),
+                    subtitle: Text('${c.f('telephone')} · ${c.f('quartier') ?? ''}'),
                     trailing: Text(
-                        '${widget.data.orders.where((o) => o['clientId'] == c.id).length} cmd'),
+                        '${widget.data.orders.where((o) => o.f('clientId') == c.id).length} cmd'),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => ClientFileScreen(
                             client: c, data: widget.data))),
@@ -108,13 +109,13 @@ class ClientFileScreen extends StatelessWidget {
     final c = client.data();
     final orders = [
       for (final o in data.orders)
-        if (o['clientId'] == client.id) o
+        if (o.f('clientId') == client.id) o
     ];
     var billed = 0, paid = 0;
     for (final o in orders) {
-      if (o['statut'] == 'annulee') continue;
+      if (o.f('statut') == 'annulee') continue;
       billed += billable(o.data());
-      paid += (o['montantPaye'] as num?)?.toInt() ?? 0;
+      paid += (o.f('montantPaye') as num?)?.toInt() ?? 0;
     }
     return Scaffold(
       appBar: AppBar(title: Text('${c['nom']}')),
@@ -206,7 +207,7 @@ class TeamsView extends StatelessWidget {
           for (final d in snap.data?.docs ?? const [])
             ListTile(
               leading: const Icon(Icons.mail_outline),
-              title: Text('${d.id} → équipe ${d['equipe']}'),
+              title: Text('${d.id} → équipe ${d.f('equipe')}'),
               trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => d.reference.delete()),
@@ -244,8 +245,8 @@ class TeamsView extends StatelessWidget {
         builder: (context, snap) => Column(children: [
           for (final d in snap.data?.docs ?? const [])
             ListTile(
-              title: Text('Équipe ${d['equipe']}'),
-              subtitle: Text('${d['email'] ?? ''}\nUID ${d.id}'),
+              title: Text('Équipe ${d.f('equipe')}'),
+              subtitle: Text('${d.f('email') ?? ''}\nUID ${d.id}'),
               isThreeLine: true,
               trailing: IconButton(
                   tooltip: 'Retirer ce compte',
@@ -306,15 +307,15 @@ class QuartiersView extends StatelessWidget {
           return Column(children: [
             for (final d in docs)
               ListTile(
-                title: Text('${d['nom']}'),
-                subtitle: Text(formatDateTime(context, d['creeLe'])),
+                title: Text('${d.f('nom')}'),
+                subtitle: Text(formatDateTime(context, d.f('creeLe'))),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(
                       onPressed: () => d.reference.update({'traite': true}),
                       child: const Text('Ignorer')),
                   ElevatedButton(
                       onPressed: () async {
-                        await QuartierService.save(nom: '${d['nom']}');
+                        await QuartierService.save(nom: '${d.f('nom')}');
                         await d.reference.update({'traite': true});
                       },
                       child: const Text('Ajouter')),
@@ -496,10 +497,10 @@ class ServicesAdminView extends StatelessWidget {
             for (final d in docs)
               Card(
                 child: ListTile(
-                  title: Text('${d['nom']}'),
+                  title: Text('${d.f('nom')}'),
                   subtitle: Text(
-                      '${d['surDevis'] == true || d['prix'] == null ? 'Sur devis' : money((d['prix'] as num).toInt())}'
-                      '${d['disponible'] == false ? ' · indisponible' : ''}'),
+                      '${d.f('surDevis') == true || d.f('prix') == null ? 'Sur devis' : money((d.f('prix') as num).toInt())}'
+                      '${d.f('disponible') == false ? ' · indisponible' : ''}'),
                   trailing: const Icon(Icons.edit),
                   onTap: () => _edit(context, d),
                 ),

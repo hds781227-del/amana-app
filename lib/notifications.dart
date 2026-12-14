@@ -3,21 +3,26 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'alarm.dart';
 import 'app_state.dart';
-import 'catalog.dart';
+import 'background.dart';
 import 'models.dart';
 
 /// Notifications gratuites (forfait Firebase Spark) : l'appli ecoute les
 /// commandes en temps reel et affiche une notification sur le telephone
-/// quand quelque chose change. Elles arrivent tant que l'appli tourne
-/// (ouverte ou en arriere-plan recent). Les notifications garanties appli
-/// fermee demanderont le forfait Blaze (Cloud Functions).
+/// quand quelque chose change.
+/// Nouvelles commandes (equipes, direction) : sonnerie continue geree par
+/// [OrderAlarm], dans un service Android permanent (appli fermee aussi,
+/// decision du 14/12). Sur iPhone : seulement appli ouverte.
 class Notifier {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static StreamSubscription? _sub;
   static StreamSubscription? _paySub;
   static int _id = 0;
   static bool _ready = false;
+  static OrderAlarm? _alarm;
+  static String? _key;
+  static final Map<String, (Object?, Object?)> _last = {};
 
   static Future<void> init() async {
     if (_ready) return;
@@ -31,6 +36,7 @@ class Notifier {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
+      await OrderAlarm.createChannel(_plugin);
       _ready = true;
     } catch (_) {}
   }
@@ -57,6 +63,9 @@ class Notifier {
 
   /// Demarre l'ecoute adaptee au profil connecte.
   static void start(AppState state) {
+    final key = '${state.role}|${state.team}|${state.uid}|${state.lang}';
+    if (key == _key) return;
+    _key = key;
     stop();
     final db = FirebaseFirestore.instance;
     final uid = state.uid;
@@ -64,6 +73,7 @@ class Notifier {
     Query<Map<String, dynamic>>? q;
     switch (state.role) {
       case Role.direction:
+        _ring(state, 'direction', null, ar);
         q = db.collection('commandes').orderBy('creeLe', descending: true).limit(100);
         _paySub = db
             .collection('paiements')
@@ -81,63 +91,70 @@ class Notifier {
         }, onError: (_) {});
       case Role.team:
         if (state.team != null) {
+          _ring(state, 'team', state.team, ar);
           q = db.collection('commandes').where('equipe', isEqualTo: state.team);
-          // Commandes libres : toutes les equipes sont prevenues.
-          _paySub = db
-              .collection('commandes')
-              .where('equipe', isNull: true)
-              .snapshots()
-              .skip(1)
-              .listen((snap) {
-            for (final c in snap.docChanges) {
-              final d = c.doc.data();
-              if (c.type == DocumentChangeType.added &&
-                  d != null &&
-                  teamHandles(state.team!, d['categorie'])) {
-                _show(ar ? 'طلب جديد متاح' : 'Nouvelle commande libre',
-                    '${d['numero']} · ${d['service'] ?? ''} · ${d['quartier'] ?? ''}');
-              }
-            }
-          }, onError: (_) {});
         }
       case Role.client:
+        BackgroundWatch.stop();
         if (uid != null) {
           q = db.collection('commandes').where('clientId', isEqualTo: uid);
         }
       default:
+        BackgroundWatch.stop();
         q = null;
     }
     if (q == null) return;
     final role = state.role;
-    _sub = q.snapshots().skip(1).listen((snap) {
+    _last.clear();
+    _sub = q.snapshots().listen((snap) {
+      final first = _last.isEmpty;
       for (final c in snap.docChanges) {
         final d = c.doc.data();
         if (d == null) continue;
-        final num = d['numero'] ?? c.doc.id;
+        final id = c.doc.id;
+        final before = _last[id];
+        _last[id] = (d['statut'], d['heurePassage']);
+        if (first || c.type != DocumentChangeType.modified || before == null) {
+          continue;
+        }
+        final num = d['numero'] ?? id;
         final st = _status(d['statut'], ar);
-        if (c.type == DocumentChangeType.added) {
-          if (role == Role.direction) {
-            final cat = categoryLabels.entries
-                .where((e) => categoryCodes[e.key] == d['categorie'])
-                .map((e) => ar ? e.value.ar : e.value.fr)
-                .firstOrNull;
-            _show(
-                d['surDevis'] == true
-                    ? (ar ? 'طلب عرض سعر جديد' : 'Nouvelle demande de devis')
-                    : (ar ? 'طلب جديد' : 'Nouvelle commande'),
-                '$num · ${cat ?? ''} · ${d['nom'] ?? ''}');
-          } else if (role == Role.team && d['prisLibre'] != true) {
-            _show(ar ? 'مهمة جديدة' : 'Nouvelle mission affectée',
-                '$num · ${d['service'] ?? ''} · ${d['quartier'] ?? ''}');
+        final h = '${d['heurePassage'] ?? ''}';
+        if (role == Role.client) {
+          if (before.$1 != d['statut'] && d['statut'] == 'acceptee') {
+            _show(ar ? 'تم قبول طلبك ✔' : 'Votre commande est acceptée ✔',
+                h.isEmpty
+                    ? (ar
+                        ? 'الفريق ${d['equipe'] ?? ''} سيتصل بك لتحديد الموعد.'
+                        : 'L\'équipe ${d['equipe'] ?? ''} vous appellera pour l\'heure de passage.')
+                    : (ar
+                        ? 'الفريق ${d['equipe'] ?? ''} · المرور الساعة $h'
+                        : 'Équipe ${d['equipe'] ?? ''} · passage prévu à $h'));
+          } else if (before.$1 != d['statut']) {
+            _show('$num', st);
+          } else if (before.$2 != d['heurePassage'] && h.isNotEmpty) {
+            _show(ar ? 'موعد المرور' : 'Heure de passage',
+                ar ? 'سيمر الفريق الساعة $h' : 'L\'équipe passera à $h ($num)');
           }
-        } else if (c.type == DocumentChangeType.modified) {
+        } else if (before.$1 != d['statut']) {
           _show('$num', st);
         }
       }
     }, onError: (_) {});
   }
 
+  /// Sonnerie des nouvelles commandes : service Android permanent si
+  /// possible, sinon dans l'appli ouverte.
+  static void _ring(AppState state, String role, String? team, bool ar) {
+    BackgroundWatch.start(role: role, team: team, ar: ar).then((ok) {
+      if (ok || _key == null) return;
+      _alarm = OrderAlarm(_plugin, role: role, team: team, ar: ar)..start();
+    });
+  }
+
   static void stop() {
+    _alarm?.stop();
+    _alarm = null;
     _sub?.cancel();
     _paySub?.cancel();
     _sub = null;

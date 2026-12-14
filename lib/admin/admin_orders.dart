@@ -7,6 +7,8 @@ import '../staff/common.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'admin_data.dart';
+import 'admin_tools.dart';
+import '../team/team_home.dart' show askArrivalTime;
 
 class OrdersAdminView extends StatefulWidget {
   final AdminData data;
@@ -26,10 +28,10 @@ class _OrdersAdminViewState extends State<OrdersAdminView> {
     final q = _q.toLowerCase();
     final list = [
       for (final d in widget.data.orders)
-        if ((_status == null || d['statut'] == _status) &&
-            (!_quotesOnly || d['surDevis'] == true) &&
+        if ((_status == null || d.f('statut') == _status) &&
+            (!_quotesOnly || d.f('surDevis') == true) &&
             (q.isEmpty ||
-                [d['numero'], d['nom'], d['telephone'], d['quartier'], d['service']]
+                [d.f('numero'), d.f('nom'), d.f('telephone'), d.f('quartier'), d.f('service')]
                     .any((v) => '${v ?? ''}'.toLowerCase().contains(q))))
           d
     ];
@@ -90,21 +92,21 @@ class OrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = doc;
-    final amount = d['surDevis'] == true
+    final amount = d.f('surDevis') == true
         ? amountText(context, d.data())
         : money(billable(d.data()));
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        title: Text('${d['numero']} · ${d['nom'] ?? ''}',
+        title: Text('${d.f('numero')} · ${d.f('nom') ?? ''}',
             style: const TextStyle(
                 fontWeight: FontWeight.w700, color: AppColors.navy)),
-        subtitle: Text('${categoryName(d['categorie'])} · ${d['service']}\n'
-            '${formatDateTime(context, d['dateIntervention'])} · ${d['quartier'] ?? ''}'
-            '${showTeam && d['equipe'] != null ? ' · Équipe ${d['equipe']}' : ''}'
+        subtitle: Text('${categoryName(d.f('categorie'))} · ${d.f('service')}\n'
+            '${formatDateTime(context, d.f('dateIntervention'))} · ${d.f('quartier') ?? ''}'
+            '${showTeam && d.f('equipe') != null ? ' · Équipe ${d.f('equipe')}' : ''}'
             ' · $amount'),
         isThreeLine: true,
-        trailing: StatusChip(d['statut']),
+        trailing: StatusChip(d.f('statut')),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => OrderAdminScreen(doc: d, data: data))),
       ),
@@ -301,7 +303,7 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
         final paid = (o['montantPaye'] as num?)?.toInt() ?? 0;
         final pending = widget.data.payments
             .where((p) =>
-                p['commandeId'] == widget.doc.id && p['statut'] == 'declare')
+                p.f('commandeId') == widget.doc.id && p.f('statut') == 'declare')
             .toList();
         final agents = (o['agentsIntervenants'] as List? ?? const []).join(', ');
         Widget action(IconData i, String t, VoidCallback f) => OutlinedButton.icon(
@@ -334,7 +336,7 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
                       '${o['lieu'] == 'autre' ? 'Le client indique que la prestation a lieu à une autre adresse.' : 'Le client a confirmé être sur place.'}'),
                 ),
               ),
-            infoRow('Intervention', formatDateTime(context, o['dateIntervention'])),
+            infoRow('Intervention', whenText(context, o)),
             infoRow('Équipe', '${o['equipe'] ?? '—'}'),
             infoRow('Acceptée par', '${o['agentNom'] ?? '—'}'),
             if (o['categorie'] == 'nadif')
@@ -351,6 +353,33 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
                     () => _setQuote(o)),
               if (o['categorie'] == 'nadif')
                 action(Icons.badge, 'Agents intervenants', () => _setAgents(o)),
+              action(Icons.schedule, 'Heure de passage', () async {
+                final h = await askArrivalTime(context,
+                    current: '${o['heurePassage'] ?? ''}');
+                if (h != null && h.isNotEmpty) {
+                  await _do({'heurePassage': h}, 'Heure de passage : $h');
+                }
+              }),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (!await confirmDelete(context, 'cette commande')) {
+                          return;
+                        }
+                        setState(() => _busy = true);
+                        try {
+                          await OrderService.deleteOrder(widget.doc.reference);
+                          if (context.mounted) Navigator.of(context).pop();
+                        } catch (e) {
+                          if (context.mounted) snack(context, '$e', error: true);
+                          if (mounted) setState(() => _busy = false);
+                        }
+                      },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Supprimer'),
+              ),
             ]),
             ClientCard(o),
             Card(
@@ -374,9 +403,9 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
               Card(
                 color: AppColors.background,
                 child: ListTile(
-                  title: Text('Déclaré : ${money((p['montant'] as num).toInt())} '
-                      '(${L(context, paymentModes[p['mode']] ?? paymentModes['autre']!)})'),
-                  subtitle: Text('Par ${p['declarePar']} · équipe ${p['equipe']}'),
+                  title: Text('Déclaré : ${money((p.f('montant') as num).toInt())} '
+                      '(${L(context, paymentModes[p.f('mode')] ?? paymentModes['autre']!)})'),
+                  subtitle: Text('Par ${p.f('declarePar')} · équipe ${p.f('equipe')}'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                         icon: const Icon(Icons.close, color: Colors.red),
@@ -424,12 +453,12 @@ class _PlanningViewState extends State<PlanningView> {
     final key = dayKey(_day);
     final ofDay = [
       for (final d in widget.data.orders)
-        if (asDate(d['dateIntervention']) != null &&
-            dayKey(asDate(d['dateIntervention'])!) == key &&
-            d['statut'] != 'annulee')
+        if (asDate(d.f('dateIntervention')) != null &&
+            dayKey(asDate(d.f('dateIntervention'))!) == key &&
+            d.f('statut') != 'annulee')
           d
-    ]..sort((a, b) => asDate(a['dateIntervention'])!
-        .compareTo(asDate(b['dateIntervention'])!));
+    ]..sort((a, b) => asDate(a.f('dateIntervention'))!
+        .compareTo(asDate(b.f('dateIntervention'))!));
     final ml = MaterialLocalizations.of(context);
     return ListView(padding: const EdgeInsets.all(12), children: [
       Row(children: [
@@ -460,7 +489,7 @@ class _PlanningViewState extends State<PlanningView> {
         sectionTitle(t == null ? 'Non affectées' : 'Équipe $t'),
         ...[
           for (final d in ofDay)
-            if (d['equipe'] == t) OrderTile(doc: d, data: widget.data)
+            if (d.f('equipe') == t) OrderTile(doc: d, data: widget.data)
         ].let((l) => l.isEmpty
             ? [
                 const Text('—', style: TextStyle(color: AppColors.muted))

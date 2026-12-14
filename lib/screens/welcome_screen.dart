@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n.dart';
 import '../staff/staff_login.dart';
 import '../theme.dart';
+import '../ui.dart';
 import 'register_screen.dart';
 
 /// Premier ecran : client (inscription) ou equipe / direction (connexion).
@@ -28,18 +29,15 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text('AMANA NADIF',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy)),
-              const SizedBox(height: 4),
+              const ProCleaningBanner(),
+              const SizedBox(height: 6),
               Text(
-                  pick(context, 'Nettoyage, auto detailing et sécurité GPS à N\'Djamena',
-                      'التنظيف وتنظيف السيارات وأمن GPS في انجمينا'),
+                  pick(context, 'AMANA NADIF · N\'Djamena', 'أمانة نظيف · انجمينا'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+                  style: const TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(

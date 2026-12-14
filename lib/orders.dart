@@ -1,3 +1,4 @@
+export 'safe_field.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -55,6 +56,7 @@ class OrderService {
     required bool quote,
     Map<String, dynamic> details = const {},
     DateTime? date,
+    String? wishedDay,
     required String quartier,
     String? quartierId,
     required String address,
@@ -100,6 +102,8 @@ class OrderService {
       'montantDevis': null,
       'details': details,
       'dateIntervention': date == null ? null : Timestamp.fromDate(date),
+      'jourSouhaite': wishedDay,
+      'heurePassage': null,
       'paiementMode': payment,
       'montantPaye': 0,
       'statutPaiement': 'non_paye',
@@ -215,6 +219,17 @@ class OrderService {
           'prisLibre': true,
           'accepteeLe': FieldValue.serverTimestamp(),
           'majLe': FieldValue.serverTimestamp(),
+        });
+        // Trace visible par les autres equipes : "deja prise par l'equipe X"
+        // (sans les coordonnees du client).
+        tx.set(_db.collection('prises').doc(ref.id), {
+          'numero': d['numero'] ?? ref.id,
+          'service': d['service'] ?? '',
+          'categorie': d['categorie'],
+          'quartier': d['quartier'] ?? '',
+          'equipe': team,
+          'agentNom': agent,
+          'le': FieldValue.serverTimestamp(),
         });
         tx.set(ref.collection('journal').doc(), {
           'action': 'Commande libre prise par $agent (équipe $team)',
@@ -375,7 +390,72 @@ class OrderService {
         'creeLe': FieldValue.serverTimestamp(),
       });
 
+  /// Heure de passage annoncee au client (facultative), ex. "14:30".
+  static Future<void> setArrivalTime(
+      DocumentReference<Map<String, dynamic>> ref, String? time, String by) {
+    final b = _db.batch();
+    b.update(ref, {'heurePassage': time, 'majLe': FieldValue.serverTimestamp()});
+    _log(b, ref,
+        time == null ? 'Heure de passage retirée' : 'Heure de passage : $time',
+        by: by, role: 'equipe');
+    return b.commit();
+  }
+
+  /// Commandes prises recemment (toutes equipes), sans donnees client.
+  static Stream<List<Doc>> recentlyTaken() => _db
+      .collection('prises')
+      .where('le',
+          isGreaterThan: Timestamp.fromDate(
+              DateTime.now().subtract(const Duration(hours: 24))))
+      .orderBy('le', descending: true)
+      .snapshots()
+      .map((s) => s.docs);
+
   // -------------------------------------------------- Actions direction
+
+  /// Supprime une commande et son historique, ses photos et sa trace.
+  static Future<void> deleteOrder(DocumentReference<Map<String, dynamic>> ref) async {
+    for (final sub in ['journal', 'photos']) {
+      final docs = (await ref.collection(sub).get()).docs;
+      for (var i = 0; i < docs.length; i += 400) {
+        final b = _db.batch();
+        for (final d in docs.skip(i).take(400)) {
+          b.delete(d.reference);
+        }
+        await b.commit();
+      }
+    }
+    final b = _db.batch();
+    b.delete(_db.collection('prises').doc(ref.id));
+    b.delete(ref);
+    await b.commit();
+  }
+
+  /// Efface toutes les donnees d'essai : commandes (avec historique et
+  /// photos), paiements, depenses, traces et positions. Les comptes, les
+  /// equipes, les quartiers et les services sont gardes.
+  static Future<int> resetTestData({void Function(String)? progress}) async {
+    var n = 0;
+    final orderDocs = (await orders.get()).docs;
+    for (final d in orderDocs) {
+      await deleteOrder(d.reference);
+      n++;
+      progress?.call('Commandes : $n / ${orderDocs.length}');
+    }
+    for (final c in ['paiements', 'depenses', 'prises', 'positionsEquipes']) {
+      progress?.call(c);
+      final docs = (await _db.collection(c).get()).docs;
+      for (var i = 0; i < docs.length; i += 400) {
+        final b = _db.batch();
+        for (final d in docs.skip(i).take(400)) {
+          b.delete(d.reference);
+        }
+        await b.commit();
+      }
+      n += docs.length;
+    }
+    return n;
+  }
 
   static Future<void> adminUpdate(DocumentReference<Map<String, dynamic>> ref,
       Map<String, dynamic> changes, String action) {
@@ -387,3 +467,4 @@ class OrderService {
 }
 
 typedef Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
+

@@ -15,12 +15,12 @@ String statusText(BuildContext context, Object? s) {
 }
 
 Color statusColor(Object? s) => switch (s) {
-      'nouvelle' || 'attente_affectation' => AppColors.orange,
-      'affectee' || 'acceptee' => AppColors.navy,
-      'en_route' || 'arrivee' || 'en_cours' => const Color(0xFF2E7BCF),
-      'terminee' => const Color(0xFF2E7D4F),
-      _ => AppColors.muted,
-    };
+  'nouvelle' || 'attente_affectation' => AppColors.orange,
+  'affectee' || 'acceptee' => AppColors.navy,
+  'en_route' || 'arrivee' || 'en_cours' => const Color(0xFF2E7BCF),
+  'terminee' => const Color(0xFF2E7D4F),
+  _ => AppColors.muted,
+};
 
 class StatusChip extends StatelessWidget {
   final Object? status;
@@ -28,22 +28,49 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-            color: statusColor(status), borderRadius: BorderRadius.circular(8)),
-        child: Text(statusText(context, status),
-            style: const TextStyle(
-                color: AppColors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: statusColor(status),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      statusText(context, status),
+      style: const TextStyle(
+        color: AppColors.white,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 String formatDateTime(BuildContext context, Object? v) {
   final d = asDate(v);
   if (d == null) return '—';
   final l = MaterialLocalizations.of(context);
+  // Date seule (sans heure) : le client choisit un jour, l'heure de passage
+  // est donnee ensuite par l'equipe.
+  if (d.hour == 0 && d.minute == 0) return l.formatShortDate(d);
   return '${l.formatShortDate(d)} · ${l.formatTimeOfDay(TimeOfDay.fromDateTime(d))}';
+}
+
+/// Quand : jour souhaite par le client (facultatif) et heure de passage
+/// annoncee par l'equipe (facultative).
+String whenText(BuildContext context, Map<String, dynamic> o) {
+  final parts = <String>[];
+  final wish = '${o['jourSouhaite'] ?? ''}';
+  if (wish.isNotEmpty) {
+    parts.add(wish);
+  } else if (asDate(o['dateIntervention']) != null) {
+    parts.add(formatDateTime(context, o['dateIntervention']));
+  }
+  final h = '${o['heurePassage'] ?? ''}';
+  if (h.isNotEmpty) {
+    parts.add(pick(context, 'passage à $h', 'المرور الساعة $h'));
+  }
+  return parts.isEmpty
+      ? pick(context, 'Jour à convenir', 'اليوم يُتفق عليه')
+      : parts.join(' · ');
 }
 
 String formatDay(BuildContext context, Object? v) {
@@ -73,40 +100,56 @@ String intlPhone(String raw) {
 Future<void> callPhone(BuildContext context, String phone) =>
     openUri(context, Uri(scheme: 'tel', path: intlPhone(phone)));
 
-Future<void> openWhatsApp(BuildContext context, String phone, [String text = '']) =>
-    openUri(
-        context,
-        Uri.parse('https://wa.me/${intlPhone(phone).replaceAll('+', '')}'
-            '${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'));
+Future<void> openWhatsApp(
+  BuildContext context,
+  String phone, [
+  String text = '',
+]) => openUri(
+  context,
+  Uri.parse(
+    'https://wa.me/${intlPhone(phone).replaceAll('+', '')}'
+    '${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}',
+  ),
+);
 
 Future<void> openRoute(BuildContext context, Map<String, dynamic>? pos) async {
   if (pos == null) return;
   await openUri(
-      context,
-      Uri.parse(
-          'https://www.google.com/maps/dir/?api=1&destination=${pos['lat']},${pos['lng']}'));
+    context,
+    Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${pos['lat']},${pos['lng']}',
+    ),
+  );
 }
 
 /// Ligne libelle / valeur dans une fiche.
 Widget infoRow(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-            width: 130,
-            child:
-                Text(label, style: const TextStyle(color: AppColors.muted))),
-        Expanded(
-            child: Text(value,
-                style: const TextStyle(fontWeight: FontWeight.w600))),
-      ]),
-    );
+  padding: const EdgeInsets.symmetric(vertical: 4),
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: 130,
+        child: Text(label, style: const TextStyle(color: AppColors.muted)),
+      ),
+      Expanded(
+        child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+    ],
+  ),
+);
 
 Widget sectionTitle(String text) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(text,
-          style: const TextStyle(
-              fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.navy)),
-    );
+  padding: const EdgeInsets.only(top: 16, bottom: 8),
+  child: Text(
+    text,
+    style: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: AppColors.navy,
+    ),
+  ),
+);
 
 /// Detail des montants : lignes, sous-total, reduction, total.
 class PricingTable extends StatelessWidget {
@@ -115,69 +158,89 @@ class PricingTable extends StatelessWidget {
   final int discountPercent;
   final int discount;
   final int total;
-  const PricingTable(
-      {super.key,
-      required this.lines,
-      required this.subtotal,
-      required this.discountPercent,
-      required this.discount,
-      required this.total});
+  const PricingTable({
+    super.key,
+    required this.lines,
+    required this.subtotal,
+    required this.discountPercent,
+    required this.discount,
+    required this.total,
+  });
 
   factory PricingTable.fromOrder(Map<String, dynamic> o) => PricingTable(
-        lines: ((o['lignes'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>(),
-        subtotal: (o['sousTotal'] as num?)?.toInt() ??
-            (o['total'] as num?)?.toInt() ??
-            0,
-        discountPercent: (o['reductionPct'] as num?)?.toInt() ?? 0,
-        discount: (o['reduction'] as num?)?.toInt() ?? 0,
-        total: (o['total'] as num?)?.toInt() ?? 0,
-      );
+    lines: ((o['lignes'] as List?) ?? const []).cast<Map<String, dynamic>>(),
+    subtotal:
+        (o['sousTotal'] as num?)?.toInt() ?? (o['total'] as num?)?.toInt() ?? 0,
+    discountPercent: (o['reductionPct'] as num?)?.toInt() ?? 0,
+    discount: (o['reduction'] as num?)?.toInt() ?? 0,
+    total: (o['total'] as num?)?.toInt() ?? 0,
+  );
 
   @override
   Widget build(BuildContext context) {
     Widget row(String a, String b, {bool bold = false, Color? color}) =>
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(children: [
-            Expanded(
-                child: Text(a,
-                    style: TextStyle(
-                        fontWeight: bold ? FontWeight.w700 : null,
-                        color: color))),
-            Text(b,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  a,
+                  style: TextStyle(
+                    fontWeight: bold ? FontWeight.w700 : null,
+                    color: color,
+                  ),
+                ),
+              ),
+              Text(
+                b,
                 style: TextStyle(
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                    fontSize: bold ? 18 : null,
-                    color: color ?? AppColors.navy)),
-          ]),
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: bold ? 18 : null,
+                  color: color ?? AppColors.navy,
+                ),
+              ),
+            ],
+          ),
         );
-    return Column(children: [
-      for (final l in lines)
-        row(
+    return Column(
+      children: [
+        for (final l in lines)
+          row(
             (l['quantite'] ?? 1) != 1
                 ? '${l['quantite']} × ${l['libelle']}'
                 : '${l['libelle']}',
-            formatPrice(((l['quantite'] ?? 1) as num).toInt() *
-                ((l['prixUnitaire'] ?? 0) as num).toInt())),
-      if (discountPercent > 0) ...[
-        const Divider(),
-        row(pick(context, 'Total avant réduction', 'المجموع قبل الخصم'),
-            formatPrice(subtotal)),
-        row(
-            pick(context, 'Réduction $discountPercent %',
-                'خصم $discountPercent٪'),
+            formatPrice(
+              ((l['quantite'] ?? 1) as num).toInt() *
+                  ((l['prixUnitaire'] ?? 0) as num).toInt(),
+            ),
+          ),
+        if (discountPercent > 0) ...[
+          const Divider(),
+          row(
+            pick(context, 'Total avant réduction', 'المجموع قبل الخصم'),
+            formatPrice(subtotal),
+          ),
+          row(
+            pick(
+              context,
+              'Réduction $discountPercent %',
+              'خصم $discountPercent٪',
+            ),
             '− ${formatPrice(discount)}',
-            color: const Color(0xFF2E7D32)),
+            color: const Color(0xFF2E7D32),
+          ),
+        ],
+        const Divider(),
+        row(
+          pick(context, 'Montant à payer', 'المبلغ المطلوب'),
+          formatPrice(total),
+          bold: true,
+        ),
       ],
-      const Divider(),
-      row(pick(context, 'Montant à payer', 'المبلغ المطلوب'), formatPrice(total),
-          bold: true),
-    ]);
+    );
   }
 }
-
-
 
 /// Montant a afficher pour une commande : prix, devis confirme,
 /// estimation (locaux au m²) ou « sur devis ».
@@ -185,8 +248,11 @@ String amountText(BuildContext context, Map<String, dynamic> o) {
   if (o['surDevis'] == true && o['montantDevis'] == null) {
     final est = (o['total'] as num?)?.toInt() ?? 0;
     return est > 0
-        ? pick(context, 'Estimation ${formatPrice(est)} (à confirmer)',
-            'تقدير ${formatPrice(est)} (للتأكيد)')
+        ? pick(
+            context,
+            'Estimation ${formatPrice(est)} (à confirmer)',
+            'تقدير ${formatPrice(est)} (للتأكيد)',
+          )
         : tr(context, 'onQuote');
   }
   return formatPrice(billable(o));
@@ -197,17 +263,65 @@ Widget orderAmounts(BuildContext context, Map<String, dynamic> o) {
   if (o['surDevis'] != true) return PricingTable.fromOrder(o);
   final est = (o['total'] as num?)?.toInt() ?? 0;
   final quote = (o['montantDevis'] as num?)?.toInt();
-  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    if (est > 0) ...[
-      Text(pick(context, 'Estimation', 'تقدير'),
-          style: const TextStyle(color: AppColors.muted)),
-      PricingTable.fromOrder(o),
-      const SizedBox(height: 8),
-    ],
-    infoRow(
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (est > 0) ...[
+        Text(
+          pick(context, 'Estimation', 'تقدير'),
+          style: const TextStyle(color: AppColors.muted),
+        ),
+        PricingTable.fromOrder(o),
+        const SizedBox(height: 8),
+      ],
+      infoRow(
         pick(context, 'Montant confirmé', 'المبلغ المؤكد'),
         quote == null
             ? pick(context, 'À confirmer après la visite', 'يؤكد بعد الزيارة')
-            : formatPrice(quote)),
-  ]);
+            : formatPrice(quote),
+      ),
+    ],
+  );
+}
+
+/// Bandeau "Nettoyage professionnel" bien visible (14/12).
+class ProCleaningBanner extends StatelessWidget {
+  const ProCleaningBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+    decoration: BoxDecoration(
+      color: AppColors.navy,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        Text(
+          pick(context, 'NETTOYAGE PROFESSIONNEL', 'تنظيف احترافي'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 24,
+            letterSpacing: 0.5,
+            fontWeight: FontWeight.w900,
+            color: AppColors.white,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          pick(
+            context,
+            'Canapés · Matelas · Tapis · Bureaux · Auto detailing',
+            'الكنب · المراتب · السجاد · المكاتب · تنظيف السيارات',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.orange,
+          ),
+        ),
+      ],
+    ),
+  );
 }

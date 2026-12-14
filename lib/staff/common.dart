@@ -162,12 +162,12 @@ class PhotosSection extends StatelessWidget {
                             context: context,
                             builder: (_) => Dialog(
                                 child: Image.memory(
-                                    base64Decode('${d['data']}')))),
-                        child: Image.memory(base64Decode('${d['data']}'),
+                                    base64Decode('${d.f('data')}')))),
+                        child: Image.memory(base64Decode('${d.f('data')}'),
                             width: 100, height: 96, fit: BoxFit.cover),
                       ),
                     ),
-                    Text(d['type'] == 'avant'
+                    Text(d.f('type') == 'avant'
                         ? pick(context, 'Avant', 'قبل')
                         : pick(context, 'Après', 'بعد')),
                   ]),
@@ -213,9 +213,9 @@ class JournalSection extends StatelessWidget {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text('${d['action']}'),
+              title: Text('${d.f('action')}'),
               subtitle: Text(
-                  '${formatDateTime(context, d['le'])} · ${d['par'] ?? ''}'),
+                  '${formatDateTime(context, d.f('le'))} · ${d.f('par') ?? ''}'),
             ),
         ]),
       ),

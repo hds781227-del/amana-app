@@ -45,9 +45,11 @@ class _NadifScreenState extends State<NadifScreen> {
   final _mattresses = <_SizedItem>[];
   final _rugs = <_Rug>[];
   int _dining = 0;
+  final _sofaNote = TextEditingController();
 
   @override
   void dispose() {
+    _sofaNote.dispose();
     for (final i in [..._sofas, ..._mattresses]) {
       i.label.dispose();
     }
@@ -88,6 +90,10 @@ class _NadifScreenState extends State<NadifScreen> {
             category: Category.nadif,
             service: 'AMANA NADIF',
             lines: lines,
+            details: {
+              if (_sofaNote.text.trim().isNotEmpty)
+                'Description des canapés': _sofaNote.text.trim(),
+            },
             location: widget.location)));
   }
 
@@ -329,6 +335,22 @@ class _NadifScreenState extends State<NadifScreen> {
                   ? pick(context, 'Choisir un salon', 'اختيار صالون')
                   : pick(context, 'Ajouter un autre salon', 'إضافة صالون آخر'),
               () => _add(_sofas, sofaSizes, sofaTitle, 'canape')),
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: TextField(
+              controller: _sofaNote,
+              maxLines: 3,
+              maxLength: 300,
+              decoration: InputDecoration(
+                labelText: pick(context, 'Décrivez vos canapés (facultatif)',
+                    'صف الكنب الخاص بك (اختياري)'),
+                hintText: pick(context,
+                    'Ex. : 3 pièces, 2 grands et 1 petit, tissu beige',
+                    'مثال: 3 قطع، 2 كبيرة و1 صغيرة، قماش بيج'),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ),
           _section('matelas', pick(context, 'Nettoyage des matelas', 'تنظيف المراتب')),
           for (var i = 0; i < _mattresses.length; i++)
             _sizedCard(_mattresses, _mattresses[i], i, mattressSizes,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../catalog.dart';
+import '../day_choice.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../models.dart';
@@ -47,7 +48,8 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _form = GlobalKey<FormState>();
-  DateTime? _date;
+  DayChoice? _day;
+  final _otherDay = TextEditingController();
   final _address = TextEditingController();
   final _landmark = TextEditingController();
   String? _quartierId;
@@ -109,23 +111,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void dispose() {
     _address.dispose();
+    _otherDay.dispose();
     _landmark.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final day = await showDatePicker(
-        context: context,
-        firstDate: now,
-        lastDate: now.add(const Duration(days: 90)),
-        initialDate: now);
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-        context: context, initialTime: const TimeOfDay(hour: 9, minute: 0));
-    if (time == null) return;
-    setState(() => _date =
-        DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
   Future<void> _confirm() async {
@@ -135,11 +123,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           content: Text(pick(context,
               'Indiquez où a lieu la prestation : ici ou à une autre adresse.',
               'حدد مكان الخدمة: هنا أو في عنوان آخر.'))));
-      return;
-    }
-    if (_date == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${tr(context, 'date')} : ${tr(context, 'required')}')));
       return;
     }
     final sentTitle = widget.quote ? tr(context, 'quoteSent') : tr(context, 'orderSent');
@@ -161,7 +144,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lines: widget.lines,
         quote: widget.quote,
         details: widget.details,
-        date: _date,
+        date: _day?.date,
+        wishedDay: _day == null
+            ? null
+            : _day!.id == 'autre'
+                ? (_otherDay.text.trim().isEmpty ? null : _otherDay.text.trim())
+                : _day!.fr,
         quartier: _quartier,
         quartierId: _quartierId,
         address: _address.text.trim(),
@@ -188,7 +176,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final pricing = Pricing.of(widget.category, widget.lines);
-    final d = _date;
     final noGps = _interventionLocation == null;
     return Scaffold(
       appBar: AppBar(title: Text(tr(context, 'checkout'))),
@@ -236,16 +223,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const DataPlanNote(),
             ],
             sectionTitle(widget.quote
-                ? pick(context, 'Date souhaitée pour la visite', 'الموعد المفضل للزيارة')
-                : tr(context, 'date')),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.event, color: AppColors.orange),
-                title: Text(d == null
-                    ? tr(context, 'pickDate')
-                    : formatDateTime(context, d)),
-                onTap: _pickDate,
+                ? pick(context, 'Jour souhaité pour la visite (facultatif)',
+                    'اليوم المفضل للزيارة (اختياري)')
+                : pick(context, 'Jour souhaité (facultatif)', 'اليوم المفضل (اختياري)')),
+            DropdownButtonFormField<String>(
+              initialValue: _day?.id,
+              isExpanded: true,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.event, color: AppColors.orange),
+                hintText: pick(context, 'Choisir un jour', 'اختر يومًا'),
               ),
+              items: [
+                for (final c in dayChoices(DateTime.now()))
+                  DropdownMenuItem(value: c.id, child: Text(pick(context, c.fr, c.ar))),
+              ],
+              onChanged: (v) => setState(() => _day = dayChoices(DateTime.now())
+                  .where((c) => c.id == v)
+                  .firstOrNull),
+            ),
+            if (_day?.id == 'autre')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextField(
+                  controller: _otherDay,
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                      labelText: pick(context, 'Quel jour ?', 'أي يوم؟'),
+                      hintText: pick(context, 'Ex. : samedi prochain, fin du mois…',
+                          'مثال: السبت القادم، نهاية الشهر…')),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  pick(context,
+                      'L\'heure de passage vous sera communiquée par notre équipe.',
+                      'سيبلغك فريقنا بموعد المرور.'),
+                  style: const TextStyle(color: AppColors.muted)),
             ),
             sectionTitle(pick(context, 'Adresse d\'intervention', 'عنوان التدخل')),
             if (_detecting)

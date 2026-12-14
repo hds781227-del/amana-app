@@ -8,6 +8,7 @@ import '../staff/common.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'admin_data.dart';
+import 'admin_tools.dart';
 import 'admin_orders.dart';
 
 /// Paiements declares par les agents, a valider ou refuser.
@@ -26,7 +27,7 @@ class _PaymentsViewState extends State<PaymentsView> {
   Widget build(BuildContext context) {
     final list = [
       for (final p in widget.data.payments)
-        if (!_pendingOnly || p['statut'] == 'declare') p
+        if (!_pendingOnly || p.f('statut') == 'declare') p
     ];
     const labels = {'declare': 'À valider', 'valide': 'Validé', 'rejete': 'Refusé'};
     return Column(children: [
@@ -42,15 +43,15 @@ class _PaymentsViewState extends State<PaymentsView> {
                   Card(
                     child: ListTile(
                       title: Text(
-                          '${p['numero']} · ${money((p['montant'] as num).toInt())}'),
+                          '${p.f('numero')} · ${money((p.f('montant') as num).toInt())}'),
                       subtitle: Text(
-                          '${p['clientNom'] ?? ''} · ${L(context, paymentModes[p['mode']] ?? paymentModes['autre']!)}\n'
-                          'Déclaré par ${p['declarePar']} (équipe ${p['equipe']}) · ${formatDateTime(context, p['creeLe'])}\n'
-                          '${labels[p['statut']] ?? p['statut']}'),
+                          '${p.f('clientNom') ?? ''} · ${L(context, paymentModes[p.f('mode')] ?? paymentModes['autre']!)}\n'
+                          'Déclaré par ${p.f('declarePar')} (équipe ${p.f('equipe')}) · ${formatDateTime(context, p.f('creeLe'))}\n'
+                          '${labels[p.f('statut')] ?? p.f('statut')}'),
                       isThreeLine: true,
                       onTap: () {
                         final o = widget.data.orders
-                            .where((d) => d.id == p['commandeId'])
+                            .where((d) => d.id == p.f('commandeId'))
                             .firstOrNull;
                         if (o != null) {
                           Navigator.of(context).push(MaterialPageRoute(
@@ -58,8 +59,17 @@ class _PaymentsViewState extends State<PaymentsView> {
                                   OrderAdminScreen(doc: o, data: widget.data)));
                         }
                       },
-                      trailing: p['statut'] != 'declare'
-                          ? null
+                      trailing: p.f('statut') != 'declare'
+                          ? (p.f('statut') == 'valide'
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Supprimer',
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () async {
+                                    if (await confirmDelete(context, 'ce paiement')) {
+                                      await p.reference.delete();
+                                    }
+                                  }))
                           : Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(
                                   tooltip: 'Refuser',
@@ -97,16 +107,16 @@ class _ExpensesViewState extends State<ExpensesView> {
   Widget build(BuildContext context) {
     final list = [
       for (final e in widget.data.expenses)
-        if (f.inPeriod(asDate(e['date'])) &&
-            (f.team == null || e['equipe'] == f.team))
+        if (f.inPeriod(asDate(e.f('date'))) &&
+            (f.team == null || e.f('equipe') == f.team))
           e
     ];
     final byKind = <String, int>{};
     var total = 0;
     for (final e in list) {
-      final v = (e['montant'] as num?)?.toInt() ?? 0;
+      final v = (e.f('montant') as num?)?.toInt() ?? 0;
       total += v;
-      byKind['${e['nature']}'] = (byKind['${e['nature']}'] ?? 0) + v;
+      byKind['${e.f('nature')}'] = (byKind['${e.f('nature')}'] ?? 0) + v;
     }
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -138,11 +148,19 @@ class _ExpensesViewState extends State<ExpensesView> {
           Card(
             child: ListTile(
               title: Text(
-                  '${L(context, expenseKinds[e['nature']] ?? expenseKinds['autre']!)} · ${money((e['montant'] as num).toInt())}'),
-              subtitle: Text('${formatDay(context, e['date'])} · '
-                  '${e['agentNom'] ?? ''}${'${e['equipe'] ?? ''}'.isEmpty ? '' : ' (équipe ${e['equipe']})'}'
-                  '${e['commandeId'] == null ? '' : ' · ${e['commandeId']}'}'
-                  '${'${e['observation'] ?? ''}'.isEmpty ? '' : '\n${e['observation']}'}'),
+                  '${L(context, expenseKinds[e.f('nature')] ?? expenseKinds['autre']!)} · ${money((e.f('montant') as num).toInt())}'),
+              subtitle: Text('${formatDay(context, e.f('date'))} · '
+                  '${e.f('agentNom') ?? ''}${'${e.f('equipe') ?? ''}'.isEmpty ? '' : ' (équipe ${e.f('equipe')})'}'
+                  '${e.f('commandeId') == null ? '' : ' · ${e.f('commandeId')}'}'
+                  '${'${e.f('observation') ?? ''}'.isEmpty ? '' : '\n${e.f('observation')}'}'),
+              trailing: IconButton(
+                  tooltip: 'Supprimer',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () async {
+                    if (await confirmDelete(context, 'cette dépense')) {
+                      await e.reference.delete();
+                    }
+                  }),
             ),
           ),
         const SizedBox(height: 80),

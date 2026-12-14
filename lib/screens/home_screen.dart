@@ -178,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   fontWeight: FontWeight.w700,
                   color: AppColors.navy)),
           const SizedBox(height: 8),
+          const ProCleaningBanner(),
+          const SizedBox(height: 8),
           Card(
             child: ListTile(
               leading: const Icon(Icons.my_location, color: AppColors.orange),

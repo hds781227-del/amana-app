@@ -100,7 +100,7 @@ await t('direction lit les paiements a valider', assertSucceeds(boss.collection(
 await t('direction met a jour le paiement', assertSucceeds(boss.doc('commandes/AN-1').update({ montantPaye: 50000, statutPaiement: 'partiel' })));
 await t('direction liste les clients', assertSucceeds(boss.collection('clients').get()));
 await t('client ne liste pas les clients', assertFails(client.collection('clients').get()));
-await t('personne ne supprime une commande', assertFails(boss.doc('commandes/AN-1').delete()));
+await t('equipe A ne supprime pas une commande (1)', assertFails(teamA.doc('commandes/AN-1').delete()));
 await t('direction rattache un compte equipe', assertSucceeds(boss.doc('comptesEquipe/teamC').set({ equipe: 'C', email: '' })));
 await t('equipe ne se rattache pas', assertFails(teamA.doc('comptesEquipe/teamA').set({ equipe: 'B' })));
 await t('personne ne se fait admin', assertFails(client.doc('admins/c1').set({ x: 1 })));
@@ -163,6 +163,45 @@ c5.set(client.doc('commandes/AN-LOC/journal/j'), { action: 'devis', par: 'Jean',
 await t('client demande une estimation de locaux', assertSucceeds(c5.commit()));
 await t('client ne fixe pas le montant du devis', assertFails(client.doc('commandes/AN-LOC').update({ montantDevis: 1000 })));
 await t('direction confirme le montant du devis', assertSucceeds(boss.doc('commandes/AN-LOC').update({ montantDevis: 55000 })));
+
+// --- 1.4.0 (14/12) : prise visible des autres equipes, heure de passage,
+// commande sans date, positions, suppressions par la direction.
+const c6 = client.batch();
+c6.set(client.doc('commandes/AN-SD'), order('AN-SD', { categorie: 'nadif', reductionPct: 0, reduction: 0, total: 120000, dateIntervention: null, jourSouhaite: 'Demain (15/12)', heurePassage: null }));
+c6.set(client.doc('commandes/AN-SD/journal/j'), { action: 'créée', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
+await t('client commande sans date ni heure', assertSucceeds(c6.commit()));
+await t('equipe A prend + trace "deja prise" (transaction)', assertSucceeds(teamA.runTransaction(async tx => {
+  const r = teamA.doc('commandes/AN-SD');
+  const s = await tx.get(r);
+  if (s.data().equipe !== null) throw new Error('prise');
+  tx.update(r, { equipe: 'A', statut: 'acceptee', agentNom: 'Ali', prisLibre: true, accepteeLe: FV.serverTimestamp(), majLe: FV.serverTimestamp() });
+  tx.set(teamA.doc('prises/AN-SD'), { numero: 'AN-SD', service: 'AMANA NADIF', categorie: 'nadif', quartier: 'Moursal', equipe: 'A', agentNom: 'Ali', le: FV.serverTimestamp() });
+})));
+await t('equipe B voit "deja prise par A"', assertSucceeds(teamB.collection('prises').get()));
+await t('client ne lit pas les prises', assertFails(client.collection('prises').get()));
+await t('equipe B ne fabrique pas de fausse prise', assertFails(teamB.doc('prises/AN-SD').set({ numero: 'AN-SD', service: 'x', categorie: 'nadif', quartier: 'x', equipe: 'B', agentNom: 'Z', le: FV.serverTimestamp() })));
+await t('equipe B ne lit toujours pas la commande de A', assertFails(teamB.doc('commandes/AN-SD').get()));
+await t('equipe A donne l heure de passage', assertSucceeds(teamA.doc('commandes/AN-SD').update({ heurePassage: '14:30', majLe: FV.serverTimestamp() })));
+await t('heure de passage trop longue refusee', assertFails(teamA.doc('commandes/AN-SD').update({ heurePassage: 'x'.repeat(40) })));
+await t('client voit l heure de passage', assertSucceeds(client.doc('commandes/AN-SD').get()));
+await t('equipe A en route', assertSucceeds(teamA.doc('commandes/AN-SD').update({ statut: 'en_route', majLe: FV.serverTimestamp() })));
+await t('equipe A liste encore sa mission en route', assertSucceeds(teamA.collection('commandes').where('equipe', '==', 'A').get()));
+await t('equipe A envoie sa position', assertSucceeds(teamA.doc('positionsEquipes/A').set({ lat: 12.1, lng: 15.0, precision: 10, quartier: 'Moursal', agent: 'Ali', enLigne: true, le: FV.serverTimestamp() })));
+await t('equipe A ne se fait pas passer pour B', assertFails(teamA.doc('positionsEquipes/B').set({ lat: 12.1, lng: 15.0, enLigne: true, le: FV.serverTimestamp() })));
+await t('equipe B ne voit pas la position de A', assertFails(teamB.doc('positionsEquipes/A').get()));
+await t('direction voit les positions', assertSucceeds(boss.collection('positionsEquipes').get()));
+await t('equipe A passe hors ligne', assertSucceeds(teamA.doc('positionsEquipes/A').update({ enLigne: false, le: FV.serverTimestamp() })));
+await t('equipe ne supprime pas une commande', assertFails(teamA.doc('commandes/AN-SD').delete()));
+await t('client ne supprime pas sa commande', assertFails(client.doc('commandes/AN-SD').delete()));
+await t('direction supprime le journal', assertSucceeds(boss.doc('commandes/AN-SD/journal/j').delete()));
+await t('direction supprime une commande', assertSucceeds(boss.doc('commandes/AN-SD').delete()));
+await t('direction supprime la trace', assertSucceeds(boss.doc('prises/AN-SD').delete()));
+await t('equipe ne supprime pas une depense', assertFails(teamA.collection('depenses').doc('zz').delete()));
+const payRef = boss.collection('paiements').doc('P-DEL');
+await t('direction cree un paiement test', assertSucceeds(payRef.set({ commandeId: 'AN-1', montant: 1000, statut: 'declare', equipe: 'A' })));
+await t('equipe ne supprime pas un paiement', assertFails(teamA.doc('paiements/P-DEL').delete()));
+await t('direction supprime un paiement', assertSucceeds(payRef.delete()));
+await t('direction supprime une position', assertSucceeds(boss.doc('positionsEquipes/A').delete()));
 
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();

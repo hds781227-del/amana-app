@@ -1,3 +1,4 @@
+import '../safe_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -7,6 +8,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'admin_data.dart';
+import 'admin_tools.dart';
 import 'admin_money.dart';
 import 'admin_orders.dart';
 import 'admin_settings.dart';
@@ -33,8 +35,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     (Icons.percent, 'Commissions NADIF'),
     (Icons.people, 'Clients'),
     (Icons.groups, 'Équipes'),
+    (Icons.map, 'Carte des équipes'),
     (Icons.location_city, 'Quartiers'),
     (Icons.design_services, 'Autres services'),
+    (Icons.restart_alt, 'Données de test'),
   ];
 
   @override
@@ -58,8 +62,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     5 => CommissionsView(data: data),
     6 => ClientsView(data: data),
     7 => const TeamsView(),
-    8 => const QuartiersView(),
-    _ => const ServicesAdminView(),
+    8 => const TeamMapView(),
+    9 => const QuartiersView(),
+    10 => const ServicesAdminView(),
+    _ => ResetView(data: data),
   };
 
   @override
@@ -183,19 +189,19 @@ class _DashboardViewState extends State<DashboardView> {
     ];
     final payments = [
       for (final p in widget.data.payments)
-        if (f.inPeriod(asDate(p['creeLe'])) &&
-            (f.team == null || p['equipe'] == f.team))
+        if (f.inPeriod(asDate(p.f('creeLe'))) &&
+            (f.team == null || p.f('equipe') == f.team))
           p.data(),
     ];
     final expenses = [
       for (final e in widget.data.expenses)
-        if (f.inPeriod(asDate(e['date'])) &&
-            (f.team == null || e['equipe'] == f.team))
+        if (f.inPeriod(asDate(e.f('date'))) &&
+            (f.team == null || e.f('equipe') == f.team))
           e.data(),
     ];
     final s = summarize(orders: orders, payments: payments, expenses: expenses);
     final pendingAll = widget.data.payments
-        .where((p) => p['statut'] == 'declare')
+        .where((p) => p.f('statut') == 'declare')
         .length;
     return ListView(
       padding: const EdgeInsets.all(12),

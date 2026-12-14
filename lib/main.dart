@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +16,26 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Si un element ne peut pas s'afficher, on montre un message clair au
+  // lieu d'une zone grise (bug du 14/12), et le reste de l'ecran marche.
+  ErrorWidget.builder = (details) => Material(
+        color: const Color(0xFFFFF3E0),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: Text(
+              'Un élément n\'a pas pu s\'afficher. Touchez Actualiser ; '
+              'si cela continue, faites une capture d\'écran pour la direction.\n\n'
+              '${details.exceptionAsString().split('\n').first}',
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(color: Color(0xFF12345A), fontSize: 15),
+            ),
+          ),
+        ),
+      );
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FlutterForegroundTask.initCommunicationPort();
   await Notifier.init();
   final state = AppState();
   await state.load();

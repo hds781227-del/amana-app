@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart' show TextInput;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_state.dart';
 import '../l10n.dart';
@@ -20,7 +22,25 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  bool _remember = true;
+  bool _showPassword = false;
   String? _error;
+
+  /// Seul l'identifiant (e-mail) est retenu par l'appli. Le mot de passe
+  /// peut etre enregistre par le gestionnaire de mots de passe du telephone
+  /// (Google), jamais par l'appli ni dans le code.
+  static const _emailKey = 'identifiantEquipe';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final e = p.getString(_emailKey);
+      if (e != null && mounted && _email.text.isEmpty) {
+        setState(() => _email.text = e);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -56,6 +76,15 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     }
     if (!mounted) return;
     if (state.role == Role.team || state.role == Role.direction) {
+      final p = await SharedPreferences.getInstance();
+      if (_remember) {
+        await p.setString(_emailKey, _email.text.trim());
+        TextInput.finishAutofillContext();
+      } else {
+        await p.remove(_emailKey);
+        TextInput.finishAutofillContext(shouldSave: false);
+      }
+      if (!mounted) return;
       Navigator.of(context).popUntil((r) => r.isFirst);
     } else {
       await FirebaseAuth.instance.signOut();
@@ -83,17 +112,42 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                   fontWeight: FontWeight.w700,
                   color: AppColors.navy)),
           const SizedBox(height: 24),
-          TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: tr(context, 'email'))),
-          const SizedBox(height: 12),
-          TextField(
-              controller: _password,
-              obscureText: true,
-              decoration: InputDecoration(labelText: tr(context, 'password')),
-              onSubmitted: (_) => _signIn()),
+          AutofillGroup(
+            child: Column(children: [
+              TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  autofillHints: const [AutofillHints.email, AutofillHints.username],
+                  style: const TextStyle(fontSize: 18),
+                  decoration: InputDecoration(labelText: tr(context, 'email'))),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: _password,
+                  obscureText: !_showPassword,
+                  autofillHints: const [AutofillHints.password],
+                  style: const TextStyle(fontSize: 18),
+                  decoration: InputDecoration(
+                      labelText: tr(context, 'password'),
+                      suffixIcon: IconButton(
+                          icon: Icon(_showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword))),
+                  onSubmitted: (_) => _signIn()),
+            ]),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _remember,
+            onChanged: (v) => setState(() => _remember = v ?? true),
+            title: Text(pick(context, 'Se souvenir de mon identifiant',
+                'تذكر معرّفي')),
+            subtitle: Text(pick(context,
+                'Le téléphone peut aussi proposer d\'enregistrer le mot de passe.',
+                'يمكن للهاتف أيضًا حفظ كلمة المرور.')),
+          ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

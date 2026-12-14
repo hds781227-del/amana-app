@@ -8,7 +8,7 @@ rules_version = '2';
 //   comptesEquipe/{uid}  -> compte partage d'une equipe {equipe: 'A'..'D'}
 //   clients/{uid}        -> client (connexion anonyme, sans SMS)
 // Un client ne voit que ses commandes, une equipe que les missions de son
-// equipe. Personne ne supprime de commande depuis l'appli.
+// equipe (et les commandes libres). Seule la direction supprime.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -108,12 +108,20 @@ service cloud.firestore {
         && resource.data.equipe == myTeam()
         && request.resource.data.equipe == resource.data.equipe
         && changed().hasOnly(['statut', 'majLe', 'agentNom', 'accepteeLe',
-             'termineeLe', 'agentsIntervenants', 'observations'])
+             'termineeLe', 'agentsIntervenants', 'observations', 'heurePassage'])
+        && validArrivalTime()
         && teamTransition(resource.data.statut, request.resource.data.statut)
         // Le nom de l'agent n'est pose qu'a l'acceptation.
         && (!changed().hasAny(['agentNom'])
             || (resource.data.statut == 'affectee'
                 && shortText(request.resource.data.agentNom, 100)));
+    }
+
+    // Heure de passage annoncee au client : "HH:MM" ou vide.
+    function validArrivalTime() {
+      return !('heurePassage' in request.resource.data)
+        || request.resource.data.heurePassage == null
+        || shortText(request.resource.data.heurePassage, 5);
     }
 
     // Commande libre (pas encore d'equipe) : visible par toutes les equipes.
@@ -143,7 +151,8 @@ service cloud.firestore {
         || isAdmin();
       allow read: if canSeeOrder(resource.data);
       allow update: if isAdmin() || teamUpdate() || teamClaim();
-      allow delete: if false;
+      // Seule la direction supprime (donnees d'essai, erreurs).
+      allow delete: if isAdmin();
 
       // Historique : ecrit en meme temps que la commande ou l'action.
       match /journal/{e} {
@@ -151,7 +160,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.uid == uid()
           && canSeeOrder(getAfter(/databases/$(database)/documents/commandes/$(id)).data);
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isAdmin();
       }
 
       // Photos facultatives (compressees), par l'equipe ou la direction.
@@ -182,7 +192,7 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (isTeamAccount() && resource.data.equipe == myTeam());
       allow update: if isAdmin();
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ----------------------------------------------------------- Depenses
@@ -196,6 +206,35 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (isTeamAccount() && resource.data.equipe == myTeam());
       allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------- Commandes deja prises
+    // Trace sans donnees client : "deja prise par l'equipe X" (14/12).
+    // Ecrite par l'equipe dans la meme transaction que la prise.
+    match /prises/{id} {
+      allow read: if isAdmin() || isTeamAccount();
+      allow create: if isAdmin()
+        || (isTeamAccount()
+            && request.resource.data.equipe == myTeam()
+            && request.resource.data.keys().hasOnly(
+                 ['numero', 'service', 'categorie', 'quartier', 'equipe', 'agentNom', 'le'])
+            && request.resource.data.le == request.time
+            && getAfter(/databases/$(database)/documents/commandes/$(id)).data.equipe == myTeam()
+            && get(/databases/$(database)/documents/commandes/$(id)).data.equipe == null);
+      allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------- Position des equipes
+    // Le telephone de l'equipe envoie sa position ; la direction la voit.
+    match /positionsEquipes/{team} {
+      allow read: if isAdmin() || (isTeamAccount() && myTeam() == team);
+      allow create, update: if isTeamAccount() && myTeam() == team
+        && request.resource.data.keys().hasOnly(
+             ['lat', 'lng', 'precision', 'quartier', 'agent', 'enLigne', 'le'])
+        && request.resource.data.le == request.time
+        && (!('lat' in request.resource.data) || request.resource.data.lat is number)
+        && (!('lng' in request.resource.data) || request.resource.data.lng is number);
+      allow delete: if isAdmin();
     }
 
     // ------------------------------------------------- Autres services

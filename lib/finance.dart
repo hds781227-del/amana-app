@@ -135,11 +135,15 @@ List<Map<String, dynamic>> bookingConflicts({
       if (o['equipe'] == team &&
           o['id'] != exceptId &&
           activeStatuses.contains(o['statut']) &&
-          asDate(o['dateIntervention']) != null &&
+          _hasHour(asDate(o['dateIntervention'])) &&
+          _hasHour(when) &&
           asDate(o['dateIntervention'])!.difference(when).abs() < bookingWindow)
         o
   ];
 }
+
+/// Jour seul (00:00) : pas d'heure fixee, pas de conflit d'horaire.
+bool _hasHour(DateTime? d) => d != null && (d.hour != 0 || d.minute != 0);
 
 /// Bornes de periode pour les filtres du tableau de bord.
 (DateTime, DateTime) periodBounds(String period, DateTime now,

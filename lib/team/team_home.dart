@@ -13,8 +13,75 @@ import '../orders.dart';
 import '../staff/common.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'team_board.dart';
+import 'team_tracker.dart';
 
-/// Espace equipe : un compte partage par equipe (A, B, C, D).
+/// Gros caracteres pour les equipes sur le terrain (lisibles de loin et au
+/// soleil, demande du 14/12).
+const _big = TextStyle(
+    fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.navy);
+const _mid = TextStyle(
+    fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF1F2D3D));
+const _green = Color(0xFF2E7D4F);
+
+IconSpec _catIcon(Object? code) => categoryIcons.entries
+    .where((e) => categoryCodes[e.key] == code)
+    .map((e) => e.value)
+    .firstOrNull ?? (Icons.cleaning_services, AppColors.navy);
+
+/// Gros bouton pleine largeur.
+Widget bigButton(String text, IconData icon, VoidCallback? onPressed,
+        {Color color = AppColors.navy}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            minimumSize: const Size.fromHeight(56),
+            textStyle:
+                const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 26),
+        label: Text(text),
+      ),
+    );
+
+/// Demande l'heure de passage (facultative). Renvoie "HH:MM", '' pour
+/// "pas d'heure", ou null si annule.
+Future<String?> askArrivalTime(BuildContext context, {String? current}) async {
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(pick(context, 'Heure de passage chez le client',
+          'موعد المرور عند العميل')),
+      content: Text(pick(context,
+          'Facultatif. Le client sera prévenu de l\'heure à laquelle vous passerez.',
+          'اختياري. سيتم إبلاغ العميل بموعد مروركم.')),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(c, ''),
+            child: Text(pick(context, 'Pas maintenant', 'ليس الآن'))),
+        ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(120, 48)),
+            onPressed: () => Navigator.pop(c, 'pick'),
+            child: Text(pick(context, 'Choisir l\'heure', 'اختيار الساعة'))),
+      ],
+    ),
+  );
+  if (choice != 'pick' || !context.mounted) return choice;
+  final now = TimeOfDay.now();
+  final t = await showTimePicker(
+      context: context,
+      initialTime: current != null && current.contains(':')
+          ? TimeOfDay(
+              hour: int.tryParse(current.split(':')[0]) ?? now.hour,
+              minute: int.tryParse(current.split(':')[1]) ?? 0)
+          : TimeOfDay(hour: (now.hour + 1) % 24, minute: 0));
+  if (t == null) return null;
+  return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+}
+
+/// Espace equipe : un compte partage par equipe (A, B, C, D, AUTO).
 /// Voit les commandes libres (toutes les equipes) et ses propres missions.
 /// Controle aussi dans les regles Firestore.
 class TeamHomeScreen extends StatefulWidget {
@@ -29,13 +96,32 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
   String? _agent;
   int _reload = 0;
   final _period = Filters()..period = 'jour';
+  final _gains = Filters()..period = 'semaine';
   final _history = Filters()..period = 'mois';
+  String? _team;
 
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance()
-        .then((p) => setState(() => _agent = p.getString(_agentKey)));
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _agent = p.getString(_agentKey));
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final team = AppScope.of(context).team;
+    if (team != null && team != _team) {
+      _team = team;
+      TeamTracker.start(team, () => _agent);
+    }
+  }
+
+  @override
+  void dispose() {
+    TeamTracker.stop();
+    super.dispose();
   }
 
   Future<String?> _chooseAgent(String team) async {
@@ -73,7 +159,12 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
             : pick(context, 'Trop tard : une autre équipe a déjà pris cette commande.',
                 'متأخر: فريق آخر أخذ هذا الطلب.'),
         error: !ok);
-    if (ok) _openMission(d, team);
+    if (!ok) return;
+    final h = await askArrivalTime(context);
+    if (h != null && h.isNotEmpty) {
+      OrderService.setArrivalTime(d.reference, h, agent).ignore();
+    }
+    if (mounted) _openMission(d, team);
   }
 
   @override
@@ -81,15 +172,18 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     final state = AppScope.of(context);
     final team = state.team ?? '?';
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
-          title: Text('${pick(context, 'Équipe', 'الفريق')} $team'),
+          toolbarHeight: 64,
+          title: Text('${pick(context, 'Équipe', 'الفريق')} $team',
+              style: const TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white)),
           actions: [
             RefreshButton(onRefreshed: () => setState(() => _reload++)),
             IconButton(
               tooltip: pick(context, 'Dépense', 'مصروف'),
-              icon: const Icon(Icons.receipt_long),
+              icon: const Icon(Icons.receipt_long, size: 28),
               onPressed: () async {
                 final agent = _agent ?? await _chooseAgent(team);
                 if (agent == null || !context.mounted) return;
@@ -111,30 +205,52 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
             ),
             IconButton(
               tooltip: tr(context, 'signOut'),
-              icon: const Icon(Icons.logout),
-              onPressed: () => state.signOut(),
+              icon: const Icon(Icons.logout, size: 28),
+              onPressed: () async {
+                await TeamTracker.goOffline();
+                await state.signOut();
+              },
             ),
           ],
           bottom: TabBar(isScrollable: true, tabs: [
-            Tab(text: pick(context, 'Tableau de bord', 'لوحة القيادة')),
+            Tab(text: pick(context, 'Accueil', 'الرئيسية')),
             Tab(text: pick(context, 'Disponibles', 'المتاحة')),
             Tab(text: pick(context, 'Mes missions', 'مهامي')),
+            Tab(text: pick(context, 'Mes gains', 'أرباحي')),
             Tab(text: pick(context, 'Historique', 'السجل')),
           ]),
         ),
         body: Column(children: [
           const OfflineBanner(),
           Material(
-            color: AppColors.background,
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.person, color: AppColors.navy),
-              title: Text(_agent ??
-                  pick(context, 'Choisir votre nom', 'اختر اسمك')),
-              subtitle: Text(pick(context, 'Agent sur ce téléphone',
-                  'العامل على هذا الهاتف')),
-              trailing: const Icon(Icons.edit),
+            color: Colors.white,
+            child: InkWell(
               onTap: () => _chooseAgent(team),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                child: Row(children: [
+                  const Icon(Icons.person, color: AppColors.navy, size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              _agent ??
+                                  pick(context, 'Touchez pour choisir votre nom',
+                                      'اضغط لاختيار اسمك'),
+                              style: _big.copyWith(fontSize: 19)),
+                          Text(
+                              pick(context,
+                                  'Agent sur ce téléphone · position partagée avec la direction',
+                                  'العامل على هذا الهاتف · الموقع مُشارك مع الإدارة'),
+                              style: const TextStyle(
+                                  fontSize: 13, color: AppColors.muted)),
+                        ]),
+                  ),
+                  const Icon(Icons.edit, color: AppColors.navy),
+                ]),
+              ),
             ),
           ),
           Expanded(
@@ -146,30 +262,39 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                 stream: OrderService.forTeam(team),
                 builder: (context, snap) {
                   final err = snap.error ?? poolSnap.error;
-                  if (err != null) return Center(child: Text('$err'));
-                  if (!snap.hasData || !poolSnap.hasData) {
+                  if (err != null && !snap.hasData) {
+                    return _message(
+                        pick(context,
+                            'Impossible de charger les commandes. Vérifiez la connexion puis touchez Actualiser.',
+                            'تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.'),
+                        detail: '$err');
+                  }
+                  if (!snap.hasData) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final pool = [
-                    for (final d in poolSnap.data!)
-                      if (teamHandles(team, d['categorie'])) d
-                  ];
-                  final all = snap.data!;
-                  final active = [
-                    for (final d in all)
-                      if (activeStatuses.contains(d['statut'])) d
-                  ];
-                  final past = [
-                    for (final d in all.reversed)
-                      if (!activeStatuses.contains(d['statut']) &&
-                          _history.inPeriod(asDate(d['termineeLe']) ??
-                              asDate(d['dateIntervention'])))
-                        d
-                  ];
+                  final docs = {
+                    for (final d in [...?poolSnap.data, ...snap.data!]) d.id: d
+                  };
+                  final board = TeamBoard.of(
+                    team: team,
+                    poolOrders: [
+                      for (final d in poolSnap.data ?? const <Doc>[])
+                        AdminData.withId(d)
+                    ],
+                    teamOrders: [for (final d in snap.data!) AdminData.withId(d)],
+                  );
+                  List<Doc> back(List<Map<String, dynamic>> l) => [
+                        for (final o in l)
+                          if (docs[o['id']] != null) docs[o['id']]!
+                      ];
+                  final pool = back(board.pool);
+                  final active = back(board.active);
+                  final past = back(board.past(_history.inPeriod));
                   return TabBarView(children: [
-                    _dashboard(context, team, all, pool, active),
-                    _list(context, pool, team, free: true),
+                    _dashboard(context, team, board, pool, active),
+                    _poolTab(context, pool, team),
                     _list(context, active, team),
+                    _gainsTab(context, team, board.all),
                     _historyTab(context, past, team),
                   ]);
                 },
@@ -181,50 +306,77 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     );
   }
 
-  Widget _dashboard(BuildContext context, String team, List<Doc> mine,
+  Widget _message(String text, {String? detail}) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(text, textAlign: TextAlign.center, style: _mid),
+            if (detail != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(detail,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
+          ]),
+        ),
+      );
+
+  Widget _dashboard(BuildContext context, String team, TeamBoard board,
       List<Doc> pool, List<Doc> active) {
     final now = DateTime.now();
     final today = dayKey(now);
-    final weekEnd = DateTime(now.year, now.month, now.day + 7);
     bool isToday(Doc d) {
-      final t = asDate(d['dateIntervention']);
+      final t = asDate(d.f('dateIntervention')) ?? asDate(d.f('creeLe'));
       return t != null && dayKey(t) == today;
     }
 
-    bool thisWeek(Doc d) {
-      final t = asDate(d['dateIntervention']);
-      return t != null &&
-          !t.isBefore(DateTime(now.year, now.month, now.day)) &&
-          t.isBefore(weekEnd);
-    }
-
     final inPeriod = [
-      for (final d in mine)
-        if (d['statut'] != 'annulee' &&
-            _period.inPeriod(
-                asDate(d['termineeLe']) ?? asDate(d['dateIntervention'])))
-          d
+      for (final o in board.all)
+        if (o['statut'] != 'annulee' &&
+            _period.inPeriod(asDate(o['termineeLe']) ??
+                asDate(o['dateIntervention']) ??
+                asDate(o['creeLe'])))
+          o
     ];
     var ca = 0, done = 0, collected = 0;
-    for (final d in inPeriod) {
-      if (d['statut'] == 'terminee') {
-        ca += billable(d.data());
+    for (final o in inPeriod) {
+      if (o['statut'] == 'terminee') {
+        ca += billable(o);
         done++;
       }
-      collected += (d['montantPaye'] as num?)?.toInt() ?? 0;
+      collected += (o['montantPaye'] as num?)?.toInt() ?? 0;
     }
+    final current = active.firstOrNull;
     return ListView(padding: const EdgeInsets.all(12), children: [
+      if (current != null) ...[
+        Text(pick(context, 'Mission en cours', 'المهمة الجارية'), style: _big),
+        const SizedBox(height: 6),
+        _tile(context, current, team, highlight: true),
+      ] else
+        Card(
+          color: const Color(0xFFE8F5E9),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+                pool.isEmpty
+                    ? pick(context, 'Aucune mission en cours. Pas de nouvelle commande pour l\'instant.',
+                        'لا توجد مهمة جارية ولا طلبات جديدة حاليًا.')
+                    : pick(context,
+                        'Aucune mission en cours. ${pool.length} commande(s) disponible(s) : voir l\'onglet Disponibles.',
+                        'لا توجد مهمة جارية. ${pool.length} طلب متاح: انظر تبويب المتاحة.'),
+                style: _mid),
+          ),
+        ),
+      const SizedBox(height: 8),
       Wrap(children: [
-        StatTile(pick(context, 'Mes missions du jour', 'مهام اليوم'),
-            '${active.where(isToday).length}'),
-        StatTile(pick(context, 'Libres aujourd\'hui', 'متاحة اليوم'),
-            '${pool.where(isToday).length}',
-            color: AppColors.orange),
-        StatTile(pick(context, 'Prévues sur 7 jours', 'مخططة خلال 7 أيام'),
-            '${active.where(thisWeek).length}'),
-        StatTile(pick(context, 'Libres sur 7 jours', 'متاحة خلال 7 أيام'),
-            '${pool.where(thisWeek).length}',
-            color: AppColors.orange),
+        BigStat(pick(context, 'Disponibles', 'المتاحة'), '${pool.length}',
+            icon: Icons.notifications_active, color: AppColors.orange),
+        BigStat(pick(context, 'Mes missions', 'مهامي'), '${active.length}',
+            icon: Icons.assignment),
+        BigStat(pick(context, 'Reçues aujourd\'hui', 'وصلت اليوم'),
+            '${[...pool, ...active].where(isToday).length}',
+            icon: Icons.today),
       ]),
       sectionTitle(pick(context, 'Chiffre d\'affaires de l\'équipe', 'رقم أعمال الفريق')),
       FilterBar(
@@ -241,26 +393,28 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
           builder: (context, eSnap) {
             var pending = 0, expenses = 0;
             for (final p in pSnap.data ?? const <Doc>[]) {
-              if (p['statut'] == 'declare' &&
-                  _period.inPeriod(asDate(p['creeLe']))) {
-                pending += (p['montant'] as num?)?.toInt() ?? 0;
+              if (p.f('statut') == 'declare' &&
+                  _period.inPeriod(asDate(p.f('creeLe')))) {
+                pending += (p.f('montant') as num?)?.toInt() ?? 0;
               }
             }
             for (final e in eSnap.data ?? const <Doc>[]) {
-              if (_period.inPeriod(asDate(e['date']))) {
-                expenses += (e['montant'] as num?)?.toInt() ?? 0;
+              if (_period.inPeriod(asDate(e.f('date')))) {
+                expenses += (e.f('montant') as num?)?.toInt() ?? 0;
               }
             }
             return Wrap(children: [
-              StatTile(pick(context, 'Missions terminées', 'مهام منتهية'), '$done'),
-              StatTile(pick(context, 'Chiffre d\'affaires', 'رقم الأعمال'), money(ca)),
-              StatTile(pick(context, 'Encaissé (validé)', 'محصّل (مؤكد)'),
+              BigStat(pick(context, 'Terminées', 'منتهية'), '$done',
+                  icon: Icons.task_alt, color: _green),
+              BigStat(pick(context, 'Chiffre d\'affaires', 'رقم الأعمال'), money(ca),
+                  icon: Icons.trending_up),
+              BigStat(pick(context, 'Encaissé (validé)', 'محصّل (مؤكد)'),
                   money(collected),
-                  color: const Color(0xFF2E7D4F)),
-              StatTile(pick(context, 'Déclaré, à valider', 'مصرح به للتأكيد'),
-                  money(pending),
-                  color: AppColors.orange),
-              StatTile(pick(context, 'Dépenses', 'المصاريف'), money(expenses)),
+                  icon: Icons.payments, color: _green),
+              BigStat(pick(context, 'À valider', 'للتأكيد'), money(pending),
+                  icon: Icons.hourglass_top, color: AppColors.orange),
+              BigStat(pick(context, 'Dépenses', 'المصاريف'), money(expenses),
+                  icon: Icons.receipt_long),
             ]);
           },
         ),
@@ -268,10 +422,121 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     ]);
   }
 
+  Widget _gainsTab(BuildContext context, String team,
+      List<Map<String, dynamic>> all) {
+    if (team == autoTeam) {
+      final done = all
+          .where((o) =>
+              o['statut'] == 'terminee' &&
+              _gains.inPeriod(asDate(o['termineeLe']) ?? asDate(o['dateIntervention'])))
+          .length;
+      return ListView(padding: const EdgeInsets.all(12), children: [
+        FilterBar(
+            f: _gains,
+            showTeam: false,
+            showCategory: false,
+            onChanged: () => setState(() {})),
+        BigStat(pick(context, 'Prestations terminées', 'خدمات منتهية'), '$done',
+            icon: Icons.task_alt, color: _green),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+              pick(context,
+                  'La commission de 6 % concerne uniquement les agents AMANA NADIF.',
+                  'عمولة 6٪ تخص عمال أمانة نظيف فقط.'),
+              style: _mid),
+        ),
+      ]);
+    }
+    final days = payByDay(all, _gains.inPeriod);
+    final totals = <String, AgentPay>{};
+    for (final d in days) {
+      for (final a in d.agents.entries) {
+        final t = totals.putIfAbsent(a.key, () => AgentPay(a.value.name, team));
+        t.prestations += a.value.prestations;
+        t.commission += a.value.commission;
+        t.days.addAll(a.value.days);
+      }
+    }
+    final sum = totals.values.fold<int>(0, (s, a) => s + a.total);
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      FilterBar(
+          f: _gains,
+          showTeam: false,
+          showCategory: false,
+          onChanged: () => setState(() {})),
+      Card(
+        color: AppColors.navy,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(pick(context, 'Total des gains de l\'équipe', 'مجموع أرباح الفريق'),
+                style: const TextStyle(color: Colors.white, fontSize: 16)),
+            Text(money(sum),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+            Text(
+                pick(context, '6 % par prestation AMANA NADIF + pause 500 FCFA par jour travaillé',
+                    '6٪ لكل خدمة أمانة نظيف + استراحة 500 فرنك لكل يوم عمل'),
+                style: const TextStyle(color: Color(0xFFD6DEEA), fontSize: 13)),
+          ]),
+        ),
+      ),
+      if (totals.isEmpty)
+        _message(pick(context,
+            'Aucune prestation AMANA NADIF terminée sur cette période.',
+            'لا توجد خدمات أمانة نظيف منتهية في هذه الفترة.')),
+      if (totals.isNotEmpty) ...[
+        sectionTitle(pick(context, 'Par agent', 'حسب العامل')),
+        for (final a in totals.values)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(a.name, style: _big.copyWith(fontSize: 19))),
+                  Text(money(a.total), style: _big),
+                ]),
+                const SizedBox(height: 4),
+                Text(
+                    pick(context,
+                        '${a.prestations} prestation(s) · commission ${money(a.commission)} · pauses ${money(a.breaks)} (${a.days.length} jour(s))',
+                        '${a.prestations} خدمة · عمولة ${money(a.commission)} · استراحات ${money(a.breaks)} (${a.days.length} يوم)'),
+                    style: const TextStyle(fontSize: 15, color: AppColors.muted)),
+              ]),
+            ),
+          ),
+        sectionTitle(pick(context, 'Jour par jour', 'يومًا بيوم')),
+        for (final d in days)
+          Card(
+            child: ExpansionTile(
+              title: Text(_dayLabel(context, d.day), style: _mid),
+              trailing: Text(money(d.total), style: priceStyle),
+              children: [
+                for (final a in d.agents.values)
+                  ListTile(
+                    title: Text(a.name, style: const TextStyle(fontSize: 16)),
+                    subtitle: Text(pick(context,
+                        '${a.prestations} prestation(s) · ${money(a.commission)} + pause ${money(a.breaks)}',
+                        '${a.prestations} خدمة · ${money(a.commission)} + استراحة ${money(a.breaks)}')),
+                    trailing: Text(money(a.total), style: priceStyleSmall),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ]);
+  }
+
+  String _dayLabel(BuildContext context, String key) {
+    final p = key.split('-').map(int.parse).toList();
+    return formatDay(context, DateTime(p[0], p[1], p[2]));
+  }
+
   Widget _historyTab(BuildContext context, List<Doc> past, String team) {
     var ca = 0;
     for (final d in past) {
-      if (d['statut'] == 'terminee') ca += billable(d.data());
+      if (d.f('statut') == 'terminee') ca += billable(d.data());
     }
     return ListView(padding: const EdgeInsets.all(12), children: [
       FilterBar(
@@ -284,95 +549,192 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
         child: Text(
             pick(context, '${past.length} commande(s) · ${money(ca)}',
                 '${past.length} طلب · ${money(ca)}'),
-            style: const TextStyle(
-                fontWeight: FontWeight.w700, color: AppColors.navy)),
+            style: _big.copyWith(fontSize: 18)),
       ),
       for (final d in past) _tile(context, d, team),
       if (past.isEmpty)
-        Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-                child: Text(pick(context, 'Aucune commande sur cette période.',
-                    'لا توجد طلبات في هذه الفترة.')))),
+        _message(pick(context, 'Aucune commande sur cette période.',
+            'لا توجد طلبات في هذه الفترة.')),
     ]);
   }
 
-  Widget _tile(BuildContext context, Doc d, String team, {bool free = false}) {
-    final pos = d['position'] as Map<String, dynamic>?;
+  Widget _tile(BuildContext context, Doc d, String team,
+      {bool free = false, bool highlight = false}) {
+    final o = d.data();
+    final pos = o['position'] as Map<String, dynamic>?;
+    final spec = _catIcon(o['categorie']);
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+              color: highlight || free ? AppColors.orange : AppColors.border,
+              width: highlight || free ? 2.5 : 1)),
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: () => _openMission(d, team),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(
-                    child: Text('${categoryName(d['categorie'])} · ${d['service']}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, color: AppColors.navy)),
-                  ),
-                  StatusChip(d['statut']),
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ServiceIcon(spec, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${o['service'] ?? ''}', style: _big.copyWith(fontSize: 19)),
+                  Text(categoryName(o['categorie']),
+                      style: const TextStyle(fontSize: 14, color: AppColors.muted)),
                 ]),
-                const SizedBox(height: 4),
-                Text('${d['numero']} · ${formatDateTime(context, d['dateIntervention'])}'),
-                Text('${d['quartier'] ?? ''}'
-                    '${'${d['repere'] ?? ''}'.isEmpty ? '' : ' · ${d['repere']}'}',
-                    style: const TextStyle(color: AppColors.muted)),
-                Text(amountText(context, d.data()), style: priceStyle),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  if (free)
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.orange),
-                      onPressed: () => _claim(d, team),
-                      icon: const Icon(Icons.pan_tool_alt),
-                      label: Text(pick(context, 'Je prends cette commande',
-                          'آخذ هذا الطلب')),
-                    ),
-                  if (pos != null)
-                    OutlinedButton.icon(
-                      onPressed: () => openRoute(context, pos),
-                      icon: const Icon(Icons.directions),
-                      label: Text(pick(context, 'Itinéraire Maps', 'المسار')),
-                    ),
-                ]),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            StatusChip(o['statut']),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.place, color: AppColors.orange, size: 22),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                    '${o['quartier'] ?? ''}'
+                    '${'${o['repere'] ?? ''}'.isEmpty ? '' : ' · ${o['repere']}'}',
+                    style: _mid),
+              ),
+            ]),
+            Row(children: [
+              const Icon(Icons.schedule, color: AppColors.navy, size: 22),
+              const SizedBox(width: 6),
+              Expanded(child: Text(whenText(context, o), style: _mid)),
+            ]),
+            const SizedBox(height: 4),
+            Text(amountText(context, o), style: priceStyle.copyWith(fontSize: 20)),
+            Text('N° ${o['numero'] ?? d.id}',
+                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+            if (free)
+              bigButton(pick(context, 'JE PRENDS CETTE COMMANDE', 'آخذ هذا الطلب'),
+                  Icons.pan_tool_alt, () => _claim(d, team),
+                  color: AppColors.orange),
+            if (!free && activeStatuses.contains(o['statut'])) ...[
+              Row(children: [
+                Expanded(
+                  child: bigButton(pick(context, 'Appeler', 'اتصال'), Icons.phone,
+                      () => callPhone(context, '${o['telephone'] ?? ''}'),
+                      color: _green),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: bigButton(pick(context, 'Itinéraire', 'المسار'),
+                      Icons.directions,
+                      pos == null ? null : () => openRoute(context, pos)),
+                ),
               ]),
+            ],
+            if (free && pos != null)
+              TextButton.icon(
+                onPressed: () => openRoute(context, pos),
+                icon: const Icon(Icons.map),
+                label: Text(pick(context, 'Voir sur Google Maps', 'عرض على الخريطة'),
+                    style: const TextStyle(fontSize: 16)),
+              ),
+          ]),
         ),
       ),
     );
   }
 
-  Widget _list(BuildContext context, List<Doc> docs, String team,
-      {bool free = false}) {
-    if (docs.isEmpty) {
-      return Center(
-          child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-            free
-                ? pick(context, 'Aucune commande libre pour le moment.',
-                    'لا توجد طلبات متاحة حاليًا.')
-                : pick(context, 'Aucune mission en cours.', 'لا توجد مهام جارية.'),
-            textAlign: TextAlign.center),
-      ));
-    }
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      if (free)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
+  Widget _poolTab(BuildContext context, List<Doc> pool, String team) {
+    return StreamBuilder<List<Doc>>(
+      key: ValueKey('taken$_reload'),
+      stream: OrderService.recentlyTaken(),
+      builder: (context, takenSnap) {
+        final taken = [
+          for (final t in takenSnap.data ?? const <Doc>[])
+            if (teamHandles(team, t.f('categorie'))) t
+        ];
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          Text(
               pick(context,
                   'Commandes pas encore prises. La première équipe qui touche « Je prends » l\'obtient.',
                   'طلبات لم تؤخذ بعد. أول فريق يضغط "آخذ" يحصل عليها.'),
-              style: const TextStyle(color: AppColors.muted)),
-        ),
-      for (final d in docs) _tile(context, d, team, free: free),
+              style: const TextStyle(fontSize: 15, color: AppColors.muted)),
+          const SizedBox(height: 8),
+          if (pool.isEmpty)
+            _message(pick(context, 'Aucune commande libre pour le moment.',
+                'لا توجد طلبات متاحة حاليًا.')),
+          for (final d in pool) _tile(context, d, team, free: true),
+          if (taken.isNotEmpty) ...[
+            sectionTitle(pick(context, 'Déjà prises (24 dernières heures)',
+                'مأخوذة (آخر 24 ساعة)')),
+            for (final t in taken)
+              Card(
+                color: const Color(0xFFEFF1F4),
+                child: ListTile(
+                  leading: Icon(Icons.lock,
+                      color: t.f('equipe') == team ? _green : AppColors.muted,
+                      size: 30),
+                  title: Text('${t.f('service') ?? ''} · ${t.f('quartier') ?? ''}',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                      t.f('equipe') == team
+                          ? pick(context, 'Prise par votre équipe (${t.f('agentNom') ?? ''})',
+                              'أخذها فريقك (${t.f('agentNom') ?? ''})')
+                          : pick(context,
+                              'Déjà prise par l\'équipe ${t.f('equipe')} · ${formatDateTime(context, t.f('le'))}',
+                              'أخذها الفريق ${t.f('equipe')} · ${formatDateTime(context, t.f('le'))}'),
+                      style: const TextStyle(fontSize: 15)),
+                ),
+              ),
+          ],
+        ]);
+      },
+    );
+  }
+
+  Widget _list(BuildContext context, List<Doc> docs, String team) {
+    if (docs.isEmpty) {
+      return _message(pick(context, 'Aucune mission en cours.', 'لا توجد مهام جارية.'));
+    }
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      for (final d in docs) _tile(context, d, team),
     ]);
   }
+}
+
+/// Grande tuile de chiffre, lisible de loin.
+class BigStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  const BigStat(this.label, this.value,
+      {super.key, required this.icon, this.color = AppColors.navy});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 172,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(icon, color: color == AppColors.orange ? AppColors.orange : color),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(label,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.muted))),
+              ]),
+              const SizedBox(height: 6),
+              Text(value,
+                  style: TextStyle(
+                      color: color == AppColors.orange ? AppColors.navy : color,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900)),
+            ]),
+          ),
+        ),
+      );
 }
 
 class MissionScreen extends StatefulWidget {
@@ -427,7 +789,16 @@ class _MissionScreenState extends State<MissionScreen> {
                 : pick(context, 'Mission déjà prise ou indisponible.',
                     'المهمة مأخوذة أو غير متاحة.'),
             error: !ok);
+        if (ok) await _setTime(null, agent);
       });
+
+  Future<void> _setTime(String? current, [String? agent]) async {
+    final a = agent ?? await _agent();
+    if (a == null || !mounted) return;
+    final h = await askArrivalTime(context, current: current);
+    if (h == null || h.isEmpty) return;
+    await OrderService.setArrivalTime(widget.doc.reference, h, a);
+  }
 
   Future<void> _claim() => _run(() async {
         final agent = await _agent();
@@ -442,6 +813,7 @@ class _MissionScreenState extends State<MissionScreen> {
                 : pick(context, 'Trop tard : une autre équipe l\'a déjà prise.',
                     'متأخر: فريق آخر أخذه.'),
             error: !ok);
+        if (ok) await _setTime(null, agent);
       });
 
   Future<void> _next(Map<String, dynamic> o, String status) => _run(() async {
@@ -497,48 +869,73 @@ class _MissionScreenState extends State<MissionScreen> {
           appBar: AppBar(title: Text('${o['numero']}')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
+              ServiceIcon(_catIcon(o['categorie']), size: 52),
+              const SizedBox(width: 12),
               Expanded(
-                  child: Text('${o['service']}',
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy))),
-              StatusChip(st),
+                  child: Text('${o['service']}', style: _big)),
             ]),
-            const SizedBox(height: 6),
-            infoRow(tr(context, 'date'),
-                formatDateTime(context, o['dateIntervention'])),
+            const SizedBox(height: 8),
+            StatusChip(st),
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.place, color: AppColors.orange, size: 24),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(
+                      '${o['quartier'] ?? ''}'
+                      '${'${o['repere'] ?? ''}'.isEmpty ? '' : ' · ${o['repere']}'}',
+                      style: _mid)),
+            ]),
+            Row(children: [
+              const Icon(Icons.schedule, color: AppColors.navy, size: 24),
+              const SizedBox(width: 6),
+              Expanded(child: Text(whenText(context, o), style: _mid)),
+              if (mine && working)
+                TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => _setTime('${o['heurePassage'] ?? ''}')),
+                    child: Text(
+                        o['heurePassage'] == null
+                            ? pick(context, 'Indiquer l\'heure', 'تحديد الساعة')
+                            : pick(context, 'Modifier l\'heure', 'تعديل الساعة'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            ]),
             if (o['agentNom'] != null)
               infoRow(pick(context, 'Acceptée par', 'قبلها'), '${o['agentNom']}'),
-            if (o['position'] != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.navy,
-                      minimumSize: const Size.fromHeight(48)),
-                  onPressed: () => openRoute(
-                      context, o['position'] as Map<String, dynamic>),
-                  icon: const Icon(Icons.directions),
-                  label: Text(pick(context, 'Aller chez le client (Google Maps)',
-                      'الذهاب إلى العميل (خرائط Google)')),
-                ),
-              )
-            else
+            Row(children: [
+              Expanded(
+                child: bigButton(pick(context, 'Appeler le client', 'اتصل بالعميل'),
+                    Icons.phone, () => callPhone(context, '${o['telephone'] ?? ''}'),
+                    color: _green),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: bigButton(
+                    pick(context, 'Itinéraire', 'المسار'),
+                    Icons.directions,
+                    o['position'] == null
+                        ? null
+                        : () => openRoute(
+                            context, o['position'] as Map<String, dynamic>)),
+              ),
+            ]),
+            if (o['position'] == null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                     pick(context, 'Pas de position GPS : suivre l\'adresse et le repère, ou appeler le client.',
                         'لا يوجد موقع: اتبع العنوان والعلامة أو اتصل بالعميل.'),
-                    style: const TextStyle(color: AppColors.orange)),
+                    style: const TextStyle(color: AppColors.orange, fontSize: 15)),
               ),
+            const SizedBox(height: 8),
             if (o['equipe'] == null &&
                 claimableStatuses.contains(st) &&
                 teamHandles(widget.team, o['categorie']))
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.orange,
-                    minimumSize: const Size.fromHeight(50)),
+                    minimumSize: const Size.fromHeight(58)),
                 onPressed: _busy ? null : _claim,
                 icon: const Icon(Icons.pan_tool_alt),
                 label: Text(pick(context, 'Je prends cette commande', 'آخذ هذا الطلب')),
@@ -568,7 +965,7 @@ class _MissionScreenState extends State<MissionScreen> {
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.orange,
-                    minimumSize: const Size.fromHeight(50)),
+                    minimumSize: const Size.fromHeight(58)),
                 onPressed: _busy ? null : _accept,
                 icon: const Icon(Icons.check_circle),
                 label: Text(pick(context, 'Accepter la mission', 'قبول المهمة')),
@@ -579,7 +976,8 @@ class _MissionScreenState extends State<MissionScreen> {
                     backgroundColor: next == 'terminee'
                         ? const Color(0xFF2E7D4F)
                         : AppColors.navy,
-                    minimumSize: const Size.fromHeight(50)),
+                    minimumSize: const Size.fromHeight(58),
+                    textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                 onPressed: _busy ? null : () => _next(o, next),
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(statusText(context, next)),
@@ -629,11 +1027,11 @@ class _MissionScreenState extends State<MissionScreen> {
                 builder: (_, pSnap) {
                   final mineP = [
                     for (final p in pSnap.data ?? const <Doc>[])
-                      if (p['commandeId'] == widget.doc.id) p
+                      if (p.f('commandeId') == widget.doc.id) p
                   ];
                   final pending = mineP
-                      .where((p) => p['statut'] == 'declare')
-                      .fold<int>(0, (a, p) => a + (p['montant'] as num).toInt());
+                      .where((p) => p.f('statut') == 'declare')
+                      .fold<int>(0, (a, p) => a + (p.f('montant') as num).toInt());
                   return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -642,25 +1040,25 @@ class _MissionScreenState extends State<MissionScreen> {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             leading: Icon(
-                                p['statut'] == 'valide'
+                                p.f('statut') == 'valide'
                                     ? Icons.check_circle
-                                    : p['statut'] == 'rejete'
+                                    : p.f('statut') == 'rejete'
                                         ? Icons.cancel
                                         : Icons.hourglass_top,
-                                color: p['statut'] == 'valide'
+                                color: p.f('statut') == 'valide'
                                     ? const Color(0xFF2E7D4F)
-                                    : p['statut'] == 'rejete'
+                                    : p.f('statut') == 'rejete'
                                         ? Colors.red
                                         : AppColors.orange),
                             title: Text(
-                                '${formatPrice((p['montant'] as num).toInt())} · ${L(context, paymentModes[p['mode']] ?? paymentModes['autre']!)}'),
-                            subtitle: Text(p['statut'] == 'valide'
+                                '${formatPrice((p.f('montant') as num).toInt())} · ${L(context, paymentModes[p.f('mode')] ?? paymentModes['autre']!)}'),
+                            subtitle: Text(p.f('statut') == 'valide'
                                 ? pick(context, 'Validé par la direction', 'أكدته الإدارة')
-                                : p['statut'] == 'rejete'
+                                : p.f('statut') == 'rejete'
                                     ? pick(context, 'Refusé par la direction', 'رفضته الإدارة')
                                     : pick(context,
-                                        'Déclaré par ${p['declarePar']}, en attente de validation',
-                                        'صرّح به ${p['declarePar']}، بانتظار التأكيد')),
+                                        'Déclaré par ${p.f('declarePar')}, en attente de validation',
+                                        'صرّح به ${p.f('declarePar')}، بانتظار التأكيد')),
                           ),
                         if (st != 'affectee' && st != 'annulee')
                           OutlinedButton.icon(

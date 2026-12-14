@@ -26,6 +26,19 @@ ThemeData buildTheme() {
       foregroundColor: AppColors.white,
       elevation: 0,
     ),
+    // Onglets lisibles sur le bandeau bleu (14/12) : blanc, gras, gros,
+    // onglet choisi souligne en orange.
+    tabBarTheme: const TabBarThemeData(
+      labelColor: AppColors.white,
+      unselectedLabelColor: Color(0xFFD6DEEA),
+      labelStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+      unselectedLabelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      indicatorColor: AppColors.orange,
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: AppColors.orange, width: 4)),
+      dividerColor: Colors.transparent,
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.orange,
