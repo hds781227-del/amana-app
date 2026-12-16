@@ -249,7 +249,7 @@ service cloud.firestore {
     // ------------------------------------------- Version des regles
     // L'appli lit reglesVersion/<sa version> : refuse = regles pas publiees.
     match /reglesVersion/{v} {
-      allow read: if v == '1.6.0';
+      allow read: if v == '1.7.0';
       allow write: if false;
     }
 
@@ -274,7 +274,8 @@ service cloud.firestore {
       allow read: if isAdmin() || (isTeamAccount() && myTeam() == team);
       allow create, update: if isTeamAccount() && myTeam() == team
         && request.resource.data.keys().hasOnly(
-             ['lat', 'lng', 'precision', 'quartier', 'agent', 'enLigne', 'le'])
+             ['lat', 'lng', 'precision', 'exacte', 'quartier', 'distanceQuartier',
+              'agent', 'enLigne', 'le'])
         && request.resource.data.le == request.time
         && (!('lat' in request.resource.data) || request.resource.data.lat is number)
         && (!('lng' in request.resource.data) || request.resource.data.lng is number);

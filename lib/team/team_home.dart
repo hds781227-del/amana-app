@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../admin/admin_data.dart';
+import '../alarm_check.dart';
 import '../app_state.dart';
 import '../catalog.dart';
 import '../connection.dart';
@@ -541,6 +542,8 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        const TeamLocationCheck(),
+        const AlarmCheckCard(),
         if (current != null) ...[
           Text(
             pick(context, 'Mission en cours', 'المهمة الجارية'),

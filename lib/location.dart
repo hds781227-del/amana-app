@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:geolocator/geolocator.dart';
 
 /// Position du client au moment de la commande.
@@ -50,4 +52,63 @@ Future<ClientLocation?> detectLocation({bool ask = true}) async {
   }
   if (best == null) return null;
   return ClientLocation(best.latitude, best.longitude, best.accuracy);
+}
+
+/// Etat de la recherche de position precise (1.7.0, remarque 41).
+enum PositionProblem { none, serviceOff, denied, reduced }
+
+/// Verifie que la localisation est active, autorisee et EXACTE (sur
+/// Android 12+, l'utilisateur peut n'autoriser qu'une position
+/// approximative, fausse de 1 a 3 km).
+Future<PositionProblem> positionProblem({bool ask = true}) async {
+  try {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return PositionProblem.serviceOff;
+    }
+    var p = await Geolocator.checkPermission();
+    if (p == LocationPermission.denied && ask) {
+      p = await Geolocator.requestPermission();
+    }
+    if (p == LocationPermission.denied ||
+        p == LocationPermission.deniedForever) {
+      return PositionProblem.denied;
+    }
+    if (await Geolocator.getLocationAccuracy() ==
+        LocationAccuracyStatus.reduced) {
+      return PositionProblem.reduced;
+    }
+  } catch (_) {}
+  return PositionProblem.none;
+}
+
+/// Ecoute le GPS jusqu'a [max] et donne a chaque fois la MEILLEURE
+/// position obtenue. S'arrete des qu'elle est a [target] metres pres.
+/// Les positions anciennes (cache) sont ignorees.
+Stream<ClientLocation> preciseLocation({
+  Duration max = const Duration(seconds: 30),
+  double target = 15,
+}) async* {
+  final settings = Platform.isAndroid
+      ? AndroidSettings(
+          accuracy: LocationAccuracy.best,
+          distanceFilter: 0,
+          intervalDuration: const Duration(seconds: 1),
+        )
+      : const LocationSettings(
+          accuracy: LocationAccuracy.best,
+          distanceFilter: 0,
+        );
+  final start = DateTime.now();
+  Position? best;
+  final positions = Geolocator.getPositionStream(locationSettings: settings)
+      .timeout(max, onTimeout: (sink) => sink.close());
+  await for (final p in positions) {
+    if (start.difference(p.timestamp).inSeconds > 10) continue; // cache
+    if (best == null || p.accuracy < best.accuracy) {
+      best = p;
+      yield ClientLocation(p.latitude, p.longitude, p.accuracy);
+    }
+    if (p.accuracy <= target) break;
+    if (DateTime.now().difference(start) > max) break;
+  }
 }

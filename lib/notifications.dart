@@ -72,6 +72,7 @@ class Notifier {
 
   /// Demarre l'ecoute adaptee au profil connecte.
   static void start(AppState state) {
+    _state = state;
     final key = '${state.role}|${state.team}|${state.uid}|${state.lang}';
     if (key == _key) return;
     _key = key;
@@ -168,6 +169,30 @@ class Notifier {
       _clientService = false;
       BackgroundWatch.stop();
     }
+  }
+
+  static AppState? _state;
+
+  /// Relance l'ecoute (bouton « Relancer » de la verification sonnerie).
+  static void restart() {
+    final st = _state;
+    if (st == null) return;
+    _key = null;
+    start(st);
+  }
+
+  /// Essai de la sonnerie (1.7.0, remarque 45).
+  static Future<void> testRing(bool ar) async {
+    await init();
+    await OrderAlarm.ring(
+      _plugin,
+      499999,
+      ar ? 'تجربة الرنين' : 'Essai de la sonnerie AMANA',
+      ar
+          ? 'هكذا يرن الهاتف عند وصول طلب جديد.'
+          : 'C\'est ainsi que le téléphone sonnera à chaque nouvelle commande.',
+    );
+    Future.delayed(const Duration(seconds: 20), () => _plugin.cancel(id: 499999));
   }
 
   static void stop() {

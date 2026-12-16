@@ -5,8 +5,6 @@ import '../catalog.dart';
 import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
-import '../quartier_detect.dart';
-import '../quartiers.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -27,36 +25,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  ClientLocation? _location;
-  DetectedQuartier? _detected;
-  bool _locating = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _locate();
-  }
-
-  Future<void> _locate() async {
-    setState(() => _locating = true);
-    ClientLocation? loc;
-    try {
-      loc = await detectLocation();
-    } catch (_) {}
-    DetectedQuartier? det;
-    if (loc != null) {
-      try {
-        det = await detectQuartier(loc, await QuartierService.active().first);
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() {
-      _location = loc;
-      _detected = det;
-      _locating = false;
-    });
-  }
-
   void _open(Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
@@ -164,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final client = state.client ?? const {};
-    final loc = _location;
+    const ClientLocation? loc = null; // position prise a la commande (1.7.0)
     Widget cat(Category c, String sub, Widget screen) => Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
@@ -204,85 +172,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            pick(
-              context,
-              'Bonjour ${client['nom'] ?? ''}',
-              'مرحبًا ${client['nom'] ?? ''}',
-            ),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppColors.navy,
-            ),
-          ),
+          WelcomeGreeting(name: '${client['nom'] ?? ''}'),
           const SizedBox(height: 8),
-          const ProCleaningBanner(),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.my_location, color: AppColors.orange),
-              title: Text(
-                _locating
-                    ? tr(context, 'locating')
-                    : loc == null
-                    ? pick(
-                        context,
-                        'Position non disponible : vous pourrez saisir votre adresse',
-                        'الموقع غير متاح: يمكنك إدخال عنوانك',
-                      )
-                    : tr(context, 'yourPosition'),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    loc == null
-                        ? '${client['quartier'] ?? ''}, $defaultCity'
-                        : pick(
-                            context,
-                            'Position GPS : $loc${loc.accuracy == null ? '' : ' (± ${loc.accuracy!.round()} m)'}',
-                            'الموقع: $loc${loc.accuracy == null ? '' : ' (± ${loc.accuracy!.round()} م)'}',
-                          ),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  if (loc != null)
-                    Text(
-                      _detected != null
-                          ? pick(
-                              context,
-                              'Quartier : ${_detected!.nom} · nos équipes viennent à ces coordonnées',
-                              'الحي: ${_detected!.nom} · فرقنا تأتي إلى هذه الإحداثيات',
-                            )
-                          : pick(
-                              context,
-                              'Nos équipes viennent exactement à ces coordonnées',
-                              'فرقنا تأتي بالضبط إلى هذه الإحداثيات',
-                            ),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                ],
-              ),
-              trailing: _locating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : IconButton(
-                      tooltip: tr(context, 'retry'),
-                      icon: const Icon(Icons.refresh),
-                      onPressed: _locate,
-                    ),
-            ),
-          ),
           sectionTitle(tr(context, 'ourServices')),
           cat(
             Category.nadif,
@@ -354,6 +245,49 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Phrase d'accueil du client (remarque 49, 16/12).
+class WelcomeGreeting extends StatelessWidget {
+  final String name;
+  const WelcomeGreeting({super.key, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    return Card(
+      color: AppColors.navy,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              pick(
+                context,
+                first.isEmpty ? 'Bonjour,' : 'Bonjour $first,',
+                first.isEmpty ? 'مرحبًا،' : 'مرحبًا $first،',
+              ),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              pick(
+                context,
+                'Heureux de vous retrouver ! Passez votre commande en quelques secondes, nous nous occupons du reste.',
+                'سعداء بلقائك مجددًا! اطلب خدمتك في ثوانٍ، ونحن نتكفّل بالباقي.',
+              ),
+              style: const TextStyle(fontSize: 15, color: Colors.white, height: 1.35),
+            ),
+          ],
+        ),
       ),
     );
   }

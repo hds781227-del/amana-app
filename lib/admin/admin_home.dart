@@ -2,6 +2,7 @@ import '../safe_field.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../alarm_check.dart';
 import '../app_state.dart';
 import '../connection.dart';
 import '../finance.dart';
@@ -26,6 +27,18 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final data = AdminData();
   int _section = 0;
+
+  /// Filtre des commandes ouvert depuis le tableau de bord (remarque 44).
+  String? _group;
+  String? _status;
+  int _openCount = 0;
+
+  void _open(int section, {String? group, String? status}) => setState(() {
+    _section = section;
+    _group = group;
+    _status = status;
+    _openCount++;
+  });
 
   static const _sections = [
     (Icons.dashboard, 'Tableau de bord'),
@@ -55,8 +68,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   Widget _body() => switch (_section) {
-    0 => DashboardView(data: data),
-    1 => OrdersAdminView(data: data),
+    0 => DashboardView(data: data, open: _open),
+    1 => OrdersAdminView(
+      key: ValueKey('commandes$_openCount'),
+      data: data,
+      group: _group,
+      status: _status,
+    ),
     2 => PlanningView(data: data),
     3 => PaymentsView(data: data),
     4 => ExpensesView(data: data),
@@ -130,7 +148,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 title: Text(_sections[i].$2),
                 selected: i == _section,
                 onTap: () {
-                  setState(() => _section = i);
+                  _open(i);
                   Navigator.pop(context);
                 },
               ),
@@ -174,7 +192,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
 class DashboardView extends StatefulWidget {
   final AdminData data;
-  const DashboardView({super.key, required this.data});
+  final void Function(int section, {String? group, String? status}) open;
+  const DashboardView({super.key, required this.data, required this.open});
 
   @override
   State<DashboardView> createState() => _DashboardViewState();
@@ -208,29 +227,38 @@ class _DashboardViewState extends State<DashboardView> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        const AlarmCheckCard(),
         FilterBar(f: f, onChanged: () => setState(() {})),
         const SizedBox(height: 8),
         Wrap(
           children: [
-            StatTile('Commandes', '${orders.length}'),
+            StatTile(
+              'Commandes',
+              '${orders.length}',
+              onTap: () => widget.open(1),
+            ),
             StatTile(
               'Nouvelles',
               '${s.count('nouvelle') + s.count('attente_affectation')}',
               color: AppColors.orange,
+              onTap: () => widget.open(1, group: 'Nouvelles'),
             ),
             StatTile(
               'En cours',
               '${s.count('affectee') + s.count('acceptee') + s.count('en_route') + s.count('arrivee') + s.count('en_cours')}',
+              onTap: () => widget.open(1, group: 'En cours'),
             ),
             StatTile(
               'Terminées',
               '${s.count('terminee')}',
               color: const Color(0xFF2E7D4F),
+              onTap: () => widget.open(1, status: 'terminee'),
             ),
             StatTile(
               'Annulées',
               '${s.count('annulee')}',
               color: AppColors.muted,
+              onTap: () => widget.open(1, status: 'annulee'),
             ),
             StatTile('Montant facturé', money(s.billed)),
             StatTile(
@@ -247,11 +275,20 @@ class _DashboardViewState extends State<DashboardView> {
               'Paiements à valider',
               '$pendingAll',
               color: AppColors.orange,
+              onTap: () => widget.open(3),
             ),
             StatTile('Réductions auto', money(s.discounts)),
-            StatTile('Commissions 6 %', money(s.commissions)),
+            StatTile(
+              'Commissions 6 %',
+              money(s.commissions),
+              onTap: () => widget.open(5),
+            ),
             StatTile('Pauses 500 F', money(s.breaks)),
-            StatTile('Dépenses', money(s.expenses)),
+            StatTile(
+              'Dépenses',
+              money(s.expenses),
+              onTap: () => widget.open(4),
+            ),
             StatTile('Après charges suivies', money(s.remaining)),
           ],
         ),
@@ -269,7 +306,8 @@ class _DashboardViewState extends State<DashboardView> {
             ListTile(
               dense: true,
               leading: StatusChip(st),
-              trailing: Text('${s.count(st)}'),
+              trailing: Text('${s.count(st)}  ›'),
+              onTap: () => widget.open(1, status: st),
             ),
         sectionTitle('Par équipe'),
         for (final t in teams)

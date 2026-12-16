@@ -214,37 +214,54 @@ class StatTile extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
+
+  /// Toucher la case ouvre la liste correspondante (remarque 44).
+  final VoidCallback? onTap;
   const StatTile(
     this.label,
     this.value, {
     super.key,
     this.color = AppColors.navy,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 165,
     child: Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                // Montants toujours lisibles : jamais en orange.
-                color: color == AppColors.orange ? AppColors.navy : color,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: AppColors.muted, fontSize: 12),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: TextStyle(
+                  // Montants toujours lisibles : jamais en orange.
+                  color: color == AppColors.orange ? AppColors.navy : color,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (onTap != null)
+                const Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ),

@@ -11,13 +11,6 @@ import 'premises_screen.dart';
 import 'quote_screen.dart';
 import 'total_bar.dart';
 
-/// Une ligne choisie dans une liste de tailles (canape, matelas).
-class _SizedItem {
-  SizeOption? size;
-  int qty = 1;
-  final label = TextEditingController();
-}
-
 /// Un tapis : type, longueur et largeur.
 class _Rug {
   AreaService type = rugServices.first;
@@ -41,8 +34,8 @@ class NadifScreen extends StatefulWidget {
 }
 
 class _NadifScreenState extends State<NadifScreen> {
-  final _sofas = <_SizedItem>[];
-  final _mattresses = <_SizedItem>[];
+  /// Nombre choisi pour chaque taille de salon / matelas (remarque 50).
+  final _qty = <String, int>{};
   final _rugs = <_Rug>[];
   int _dining = 0;
   final _sofaNote = TextEditingController();
@@ -50,9 +43,6 @@ class _NadifScreenState extends State<NadifScreen> {
   @override
   void dispose() {
     _sofaNote.dispose();
-    for (final i in [..._sofas, ..._mattresses]) {
-      i.label.dispose();
-    }
     for (final r in _rugs) {
       r.length.dispose();
       r.width.dispose();
@@ -61,18 +51,9 @@ class _NadifScreenState extends State<NadifScreen> {
   }
 
   List<OrderLine> get _lines => [
-    for (final s in _sofas)
-      if (s.size?.price != null)
-        OrderLine(
-          s.label.text.trim().isEmpty
-              ? s.size!.name.fr
-              : '${s.size!.name.fr} – ${s.label.text.trim()}',
-          s.qty,
-          s.size!.price!,
-        ),
-    for (final m in _mattresses)
-      if (m.size?.price != null)
-        OrderLine(m.size!.name.fr, m.qty, m.size!.price!),
+    for (final o in [...sofaSizes, ...mattressSizes])
+      if (o.price != null && (_qty[o.id] ?? 0) > 0)
+        OrderLine(o.name.fr, _qty[o.id]!, o.price!),
     if (_dining > 0)
       OrderLine(diningService.name.fr, _dining, diningService.price),
     for (final r in _rugs)
@@ -95,7 +76,7 @@ class _NadifScreenState extends State<NadifScreen> {
           lines: lines,
           details: {
             if (_sofaNote.text.trim().isNotEmpty)
-              'Description des canapés': _sofaNote.text.trim(),
+              'Précisions': _sofaNote.text.trim(),
           },
           location: widget.location,
         ),
@@ -103,65 +84,78 @@ class _NadifScreenState extends State<NadifScreen> {
     );
   }
 
-  /// Liste deroulante des tailles. Une taille sans prix ouvre le devis.
-  Future<SizeOption?> _pickSize(
-    List<SizeOption> options,
-    String title,
-    String iconId,
-  ) => showModalBottomSheet<SizeOption>(
-    context: context,
-    builder: (c) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(
-            title: Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
-              ),
-            ),
-          ),
-          for (final o in options)
-            ListTile(
-              leading: ServiceIcon.of(iconId, size: 36),
-              title: Text(L(context, o.name)),
-              subtitle: o.detail == null ? null : Text(L(context, o.detail!)),
-              trailing: Text(
-                o.price == null
-                    ? tr(context, 'onQuote')
-                    : formatPrice(o.price!),
-                style: priceStyleSmall,
-              ),
-              onTap: () => Navigator.pop(c, o),
-            ),
-        ],
+  void _openQuote(SizeOption o) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => QuoteScreen.generic(
+        category: Category.nadif,
+        service: o.name.fr,
+        location: widget.location,
       ),
     ),
   );
 
-  Future<void> _add(
-    List<_SizedItem> list,
-    List<SizeOption> options,
-    String title,
-    String iconId,
-  ) async {
-    final o = await _pickSize(options, title, iconId);
-    if (o == null || !mounted) return;
-    if (o.price == null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => QuoteScreen.generic(
-            category: Category.nadif,
-            service: o.name.fr,
-            location: widget.location,
-          ),
+  /// Une ligne par taille : nom, prix et compteur − 0 + (remarque 50).
+  Widget _sizeRow(SizeOption o, String iconId) {
+    final n = _qty[o.id] ?? 0;
+    final chosen = n > 0;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: chosen ? AppColors.orange : Colors.transparent,
+          width: 2,
         ),
-      );
-      return;
-    }
-    setState(() => list.add(_SizedItem()..size = o));
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        child: Row(
+          children: [
+            ServiceIcon.of(iconId, size: 36),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    L(context, o.name),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  if (o.detail != null)
+                    Text(
+                      L(context, o.detail!),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  Text(
+                    o.price == null
+                        ? tr(context, 'onQuote')
+                        : formatPrice(o.price!),
+                    style: priceStyleSmall,
+                  ),
+                ],
+              ),
+            ),
+            if (o.price == null)
+              TextButton(
+                onPressed: () => _openQuote(o),
+                child: Text(pick(context, 'Demander', 'اطلب')),
+              )
+            else
+              _stepper(
+                n,
+                (v) => setState(() => _qty[o.id] = v),
+                min: 0,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _stepper(int value, ValueChanged<int> onChanged, {int min = 1}) => Row(
@@ -181,99 +175,6 @@ class _NadifScreenState extends State<NadifScreen> {
       ),
     ],
   );
-
-  Widget _sizedCard(
-    List<_SizedItem> list,
-    _SizedItem item,
-    int index,
-    List<SizeOption> options,
-    String title,
-    String iconId, {
-    bool withLabel = false,
-  }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ServiceIcon.of(iconId, size: 36),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      final o = await _pickSize(
-                        [
-                          for (final x in options)
-                            if (x.price != null) x,
-                        ],
-                        title,
-                        iconId,
-                      );
-                      if (o != null) setState(() => item.size = o);
-                    },
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            L(context, item.size!.name),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_drop_down,
-                          color: AppColors.navy,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: pick(context, 'Retirer', 'إزالة'),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => setState(() => list.removeAt(index)),
-                ),
-              ],
-            ),
-            if (item.size!.detail != null)
-              Text(
-                L(context, item.size!.detail!),
-                style: const TextStyle(color: AppColors.muted),
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${formatPrice(item.size!.price!)} × ${item.qty} = ${formatPrice(item.size!.price! * item.qty)}',
-                    style: priceStyleSmall,
-                  ),
-                ),
-                _stepper(item.qty, (v) => setState(() => item.qty = v)),
-              ],
-            ),
-            if (withLabel)
-              TextField(
-                controller: item.label,
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: pick(
-                    context,
-                    'Nom du salon (facultatif) : salon femmes, salon hommes…',
-                    'اسم الصالون (اختياري): صالون النساء، صالون الرجال…',
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _rugCard(_Rug r, int index) {
     InputDecoration dec(String l) =>
@@ -399,12 +300,6 @@ class _NadifScreenState extends State<NadifScreen> {
   @override
   Widget build(BuildContext context) {
     final pricing = Pricing.of(Category.nadif, _lines);
-    final sofaTitle = pick(
-      context,
-      'Nombre de pièces du salon',
-      'عدد قطع الصالون',
-    );
-    final mattressTitle = pick(context, 'Taille du matelas', 'حجم المرتبة');
     return Scaffold(
       appBar: AppBar(title: Text(L(context, categoryLabels[Category.nadif]!))),
       body: ListView(
@@ -418,22 +313,7 @@ class _NadifScreenState extends State<NadifScreen> {
               'تنظيف الصالونات (الكنب)',
             ),
           ),
-          for (var i = 0; i < _sofas.length; i++)
-            _sizedCard(
-              _sofas,
-              _sofas[i],
-              i,
-              sofaSizes,
-              sofaTitle,
-              'canape',
-              withLabel: true,
-            ),
-          _addButton(
-            _sofas.isEmpty
-                ? pick(context, 'Choisir un salon', 'اختيار صالون')
-                : pick(context, 'Ajouter un autre salon', 'إضافة صالون آخر'),
-            () => _add(_sofas, sofaSizes, sofaTitle, 'canape'),
-          ),
+          for (final o in sofaSizes) _sizeRow(o, 'canape'),
           Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 4),
             child: TextField(
@@ -443,13 +323,13 @@ class _NadifScreenState extends State<NadifScreen> {
               decoration: InputDecoration(
                 labelText: pick(
                   context,
-                  'Décrivez vos canapés (facultatif)',
-                  'صف الكنب الخاص بك (اختياري)',
+                  'Précisions (facultatif)',
+                  'تفاصيل (اختياري)',
                 ),
                 hintText: pick(
                   context,
-                  'Ex. : 3 pièces, 2 grands et 1 petit, tissu beige',
-                  'مثال: 3 قطع، 2 كبيرة و1 صغيرة، قماش بيج',
+                  'Ex. : salon en tissu beige, matelas taché…',
+                  'مثال: صالون قماش بيج، مرتبة متسخة…',
                 ),
                 alignLabelWithHint: true,
               ),
@@ -459,19 +339,7 @@ class _NadifScreenState extends State<NadifScreen> {
             'matelas',
             pick(context, 'Nettoyage des matelas', 'تنظيف المراتب'),
           ),
-          for (var i = 0; i < _mattresses.length; i++)
-            _sizedCard(
-              _mattresses,
-              _mattresses[i],
-              i,
-              mattressSizes,
-              mattressTitle,
-              'matelas',
-            ),
-          _addButton(
-            pick(context, 'Choisir un matelas', 'اختيار مرتبة'),
-            () => _add(_mattresses, mattressSizes, mattressTitle, 'matelas'),
-          ),
+          for (final o in mattressSizes) _sizeRow(o, 'matelas'),
           _section('salle', L(context, diningService.name)),
           Card(
             child: Padding(

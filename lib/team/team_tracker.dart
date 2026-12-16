@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../background.dart';
+import '../location.dart';
 import '../quartier_detect.dart';
 import '../quartiers.dart';
 
@@ -47,12 +48,18 @@ class PositionSender {
           perm == LocationPermission.deniedForever) {
         return;
       }
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 30),
-        ),
-      );
+      // Plusieurs mesures (15 s au plus), on garde la meilleure (1.7.0).
+      ClientLocation? p;
+      await for (final l in preciseLocation(
+        max: const Duration(seconds: 15),
+        target: 15,
+      )) {
+        p = l;
+      }
+      if (p == null) return;
+      final exact =
+          await Geolocator.getLocationAccuracy() !=
+          LocationAccuracyStatus.reduced;
       final now = DateTime.now();
       final moved = _lat == null
           ? double.infinity
@@ -73,8 +80,10 @@ class PositionSender {
       await _ref.set({
         'lat': p.latitude,
         'lng': p.longitude,
-        'precision': p.accuracy.round(),
+        'precision': (p.accuracy ?? 9999).round(),
+        'exacte': exact,
         'quartier': q?.nom,
+        'distanceQuartier': q?.distance?.round(),
         'agent': prefs.getString('agentNom'),
         'enLigne': true,
         'le': FieldValue.serverTimestamp(),

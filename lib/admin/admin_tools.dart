@@ -1,9 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../finance.dart';
+import '../map_view.dart';
+import '../quartier_detect.dart';
 import '../models.dart';
 import '../orders.dart';
 import '../staff/common.dart';
@@ -111,61 +112,17 @@ class _TeamMapViewState extends State<TeamMapView> {
                 padding: const EdgeInsets.only(top: 8),
                 child: SizedBox(
                   height: 360,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: points.isEmpty
-                          ? TeamMapView.ndjamena
-                          : points.first.$2,
-                      initialZoom: 12,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.tappaulamana.amanaApp',
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          for (final (t, p) in points)
-                            Marker(
-                              point: p,
-                              width: 64,
-                              height: 64,
-                              child: Column(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: color(t),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      t,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.location_on,
-                                    size: 34,
-                                    color: color(t),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                      SimpleAttributionLayer(
-                        builder: (_) => const Text(
-                          '© OpenStreetMap contributors',
-                          style: TextStyle(fontSize: 11),
-                        ),
-                      ),
+                  child: AmanaMap(
+                    lat: points.isEmpty
+                        ? TeamMapView.ndjamena.latitude
+                        : points.first.$2.latitude,
+                    lng: points.isEmpty
+                        ? TeamMapView.ndjamena.longitude
+                        : points.first.$2.longitude,
+                    zoom: 12,
+                    pins: [
+                      for (final (t, p) in points)
+                        MapPin(p.latitude, p.longitude, t, color(t)),
                     ],
                   ),
                 ),
@@ -240,14 +197,53 @@ class _TeamMapViewState extends State<TeamMapView> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              p == null
-                  ? 'Aucune position reçue pour le moment.'
-                  : 'Vue ${sinceText(asDate(p['le']), now)}'
-                        '${p['quartier'] == null ? '' : ' · près de ${p['quartier']}'}'
-                        '${p['agent'] == null ? '' : '\nAgent : ${p['agent']}'}',
-              style: const TextStyle(fontSize: 16),
-            ),
+            if (p == null)
+              const Text(
+                'Aucune position reçue pour le moment.',
+                style: TextStyle(fontSize: 16),
+              )
+            else ...[
+              Text(
+                quartierText(
+                      p['quartier'] as String?,
+                      p['distanceQuartier'] as num?,
+                    ) ??
+                    'Quartier non reconnu',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              Text(
+                'Vue ${sinceText(asDate(p['le']), now)}'
+                '${p['precision'] is num ? ' · précision ± ${p['precision']} m' : ''}'
+                '${p['agent'] == null ? '' : '\nAgent : ${p['agent']}'}',
+                style: const TextStyle(fontSize: 15),
+              ),
+              if (p['exacte'] == false ||
+                  (p['precision'] is num && (p['precision'] as num) > 50))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    p['exacte'] == false
+                        ? '⚠ Position approximative : sur le téléphone de l\'équipe, activez « Utiliser la position exacte ».'
+                        : '⚠ Position approximative (téléphone à l\'intérieur ou GPS faible).',
+                    style: const TextStyle(
+                      color: Color(0xFFE65100),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              if (p['quartier'] == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Pour voir le quartier, enregistrez le point GPS de chaque quartier (menu Quartiers > « Point GPS = ma position actuelle »).',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
+                ),
+            ],
             if (hasPos) ...[
               const SizedBox(height: 10),
               SizedBox(

@@ -34,9 +34,15 @@ jobs:
           fi
           echo "$KS" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/amana-release.jks"
           echo "AMANA_KEYSTORE_FILE=$RUNNER_TEMP/amana-release.jks" >> "$GITHUB_ENV"
-      - run: flutter build apk --release
+      - name: flutter build apk --release
         env:
           AMANA_KEYSTORE_PASSWORD: ${{ secrets.AMANA_KEYSTORE_PASSWORD }}
+          AMANA_MAPS_API_KEY: ${{ secrets.AMANA_MAPS_API_KEY }}
+        run: |
+          if [ -n "$AMANA_MAPS_API_KEY" ]; then MAPS=true; else MAPS=false
+            echo "::warning::Secret AMANA_MAPS_API_KEY manquant : carte OpenStreetMap à la place de Google Maps."
+          fi
+          flutter build apk --release --dart-define=GOOGLE_MAPS=$MAPS
       - name: Vérifier la signature
         if: env.AMANA_KEYSTORE_FILE != ''
         run: |

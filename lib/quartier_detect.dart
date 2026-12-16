@@ -9,7 +9,23 @@ class DetectedQuartier {
   /// Document quartiers/{id} correspondant, si on l'a reconnu.
   final String? id;
   final String nom;
-  const DetectedQuartier(this.id, this.nom);
+
+  /// Distance (m) au point GPS du quartier, si connu.
+  final double? distance;
+  const DetectedQuartier(this.id, this.nom, [this.distance]);
+}
+
+/// En dessous de cette distance du point du quartier, on dit « à X » ;
+/// au-dela, « près de X » (remarque 47).
+const insideQuartierMeters = 600.0;
+
+/// Texte du quartier pour la direction : « à Moursal », « près de Moursal
+/// (1,1 km) » ou null.
+String? quartierText(String? nom, num? distance) {
+  if (nom == null || nom.isEmpty) return null;
+  if (distance == null || distance <= insideQuartierMeters) return 'à $nom';
+  final km = (distance / 1000).toStringAsFixed(1).replaceAll('.', ',');
+  return 'près de $nom ($km km)';
 }
 
 /// Nom simplifie pour comparer : minuscules, sans accents ni tirets.
@@ -80,7 +96,7 @@ DetectedQuartier? matchQuartier({
     }
   }
   if (best != null && bestD <= quartierRadiusMeters) {
-    return DetectedQuartier(best['id'] as String?, '${best['nom']}');
+    return DetectedQuartier(best['id'] as String?, '${best['nom']}', bestD);
   }
   // Nom donne par le service de localisation : seulement s'il nomme
   // clairement un de nos quartiers (plus de correspondance approximative).

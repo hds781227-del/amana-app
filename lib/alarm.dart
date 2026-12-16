@@ -154,9 +154,19 @@ class OrderAlarm {
     final body =
         '${o['service'] ?? ''} · ${o['quartier'] ?? ''} · ${o['nom'] ?? ''}'
             .trim();
+    await ring(plugin, idFor(id), title, body);
+  }
+
+  /// Notification qui sonne (son AMANA repete jusqu'a ce qu'on regarde).
+  static Future<void> ring(
+    FlutterLocalNotificationsPlugin plugin,
+    int id,
+    String title,
+    String body,
+  ) async {
     try {
       await plugin.show(
-        id: idFor(id),
+        id: id,
         title: title,
         body: body,
         notificationDetails: NotificationDetails(

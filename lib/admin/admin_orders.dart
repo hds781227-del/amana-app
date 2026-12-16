@@ -17,9 +17,24 @@ import '../planning.dart';
 import '../team/team_home.dart' show askArrivalTime, DayPlanTable;
 import 'plan_pdf.dart';
 
+/// Groupes de statuts ouverts depuis le tableau de bord (remarque 44).
+const statusGroups = {
+  'Nouvelles': {'nouvelle', 'attente_affectation'},
+  'En cours': {'affectee', 'acceptee', 'en_route', 'arrivee', 'en_cours'},
+};
+
 class OrdersAdminView extends StatefulWidget {
   final AdminData data;
-  const OrdersAdminView({super.key, required this.data});
+
+  /// Filtre de depart (ex. « En cours » depuis le tableau de bord).
+  final String? group;
+  final String? status;
+  const OrdersAdminView({
+    super.key,
+    required this.data,
+    this.group,
+    this.status,
+  });
 
   @override
   State<OrdersAdminView> createState() => _OrdersAdminViewState();
@@ -27,7 +42,8 @@ class OrdersAdminView extends StatefulWidget {
 
 class _OrdersAdminViewState extends State<OrdersAdminView> {
   String _q = '';
-  String? _status;
+  late String? _status = widget.status;
+  late String? _group = widget.group;
   bool _quotesOnly = false;
 
   @override
@@ -36,6 +52,8 @@ class _OrdersAdminViewState extends State<OrdersAdminView> {
     final list = [
       for (final d in widget.data.orders)
         if ((_status == null || d.f('statut') == _status) &&
+            (_group == null ||
+                (statusGroups[_group]?.contains(d.f('statut')) ?? true)) &&
             (!_quotesOnly || d.f('surDevis') == true) &&
             (q.isEmpty ||
                 [
@@ -72,16 +90,34 @@ class _OrdersAdminViewState extends State<OrdersAdminView> {
               const SizedBox(width: 6),
               ChoiceChip(
                 label: const Text('Tous'),
-                selected: _status == null,
-                onSelected: (_) => setState(() => _status = null),
+                selected: _status == null && _group == null,
+                onSelected: (_) => setState(() {
+                  _status = null;
+                  _group = null;
+                }),
               ),
+              for (final g in statusGroups.keys)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: ChoiceChip(
+                    label: Text(g),
+                    selected: _group == g,
+                    onSelected: (_) => setState(() {
+                      _group = g;
+                      _status = null;
+                    }),
+                  ),
+                ),
               for (final s in orderStatuses)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 6),
                   child: ChoiceChip(
                     label: Text(statusText(context, s)),
                     selected: _status == s,
-                    onSelected: (_) => setState(() => _status = s),
+                    onSelected: (_) => setState(() {
+                      _status = s;
+                      _group = null;
+                    }),
                   ),
                 ),
             ],

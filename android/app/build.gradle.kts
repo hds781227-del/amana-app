@@ -28,6 +28,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Cle Google Maps : secret GitHub, vide sinon (carte OSM).
+        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("AMANA_MAPS_API_KEY") ?: ""
     }
 
     // Clé de signature fixe : le fichier et le mot de passe viennent des

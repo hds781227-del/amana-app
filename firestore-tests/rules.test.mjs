@@ -197,7 +197,7 @@ await t('heure de passage trop longue refusee', assertFails(teamA.doc('commandes
 await t('client voit l heure de passage', assertSucceeds(client.doc('commandes/AN-SD').get()));
 await t('equipe A en route', assertSucceeds(teamA.doc('commandes/AN-SD').update({ statut: 'en_route', majLe: FV.serverTimestamp() })));
 await t('equipe A liste encore sa mission en route', assertSucceeds(teamA.collection('commandes').where('equipe', '==', 'A').get()));
-await t('equipe A envoie sa position', assertSucceeds(teamA.doc('positionsEquipes/A').set({ lat: 12.1, lng: 15.0, precision: 10, quartier: 'Moursal', agent: 'Ali', enLigne: true, le: FV.serverTimestamp() })));
+await t('equipe A envoie sa position', assertSucceeds(teamA.doc('positionsEquipes/A').set({ lat: 12.1, lng: 15.0, precision: 10, exacte: true, quartier: 'Moursal', distanceQuartier: 320, agent: 'Ali', enLigne: true, le: FV.serverTimestamp() })));
 await t('equipe A ne se fait pas passer pour B', assertFails(teamA.doc('positionsEquipes/B').set({ lat: 12.1, lng: 15.0, enLigne: true, le: FV.serverTimestamp() })));
 await t('equipe B ne voit pas la position de A', assertFails(teamB.doc('positionsEquipes/A').get()));
 await t('direction voit les positions', assertSucceeds(boss.collection('positionsEquipes').get()));
@@ -229,9 +229,9 @@ await t('equipe B termine AN-L (en route)', assertSucceeds(teamB.doc('commandes/
 await t('equipe B toujours occupee en route', assertFails(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
 await t('direction cloture AN-L', assertSucceeds(boss.doc('commandes/AN-L').update({ statut: 'terminee' })));
 await t('equipe B prend la commande', assertSucceeds(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
-await t('version des regles 1.6.0 lisible', assertSucceeds(anon.doc('reglesVersion/1.6.0').get()));
-await t('ancienne version des regles refusee', assertFails(teamA.doc('reglesVersion/1.5.0').get()));
-await t('personne n ecrit la version', assertFails(boss.doc('reglesVersion/1.6.0').set({ x: 1 })));
+await t('version des regles 1.7.0 lisible', assertSucceeds(anon.doc('reglesVersion/1.7.0').get()));
+await t('ancienne version des regles refusee', assertFails(teamA.doc('reglesVersion/1.6.0').get()));
+await t('personne n ecrit la version', assertFails(boss.doc('reglesVersion/1.7.0').set({ x: 1 })));
 await t('equipe B ne declare pas absent avant d etre en route', assertFails(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
 await t('equipe B en route', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'en_route' })));
 await t('equipe B declare le client absent', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));

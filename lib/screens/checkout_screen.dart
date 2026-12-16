@@ -8,8 +8,8 @@ import '../l10n.dart';
 import '../location.dart';
 import '../models.dart';
 import '../orders.dart';
-import '../quartier_detect.dart';
 import '../quartiers.dart';
+import 'place_picker.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'done_screen.dart';
@@ -59,10 +59,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _payment = 'especes';
   bool _sending = false;
 
-  /// Quartier ou se trouve le telephone, et choix du client si different.
-  DetectedQuartier? _detected;
-  bool _detecting = false;
-  String? _place; // 'ici' ou 'autre'
+  /// Le client est-il sur le lieu de la prestation ? 'ici' ou 'autre'.
+  String? _place;
+
+  /// Meilleure position precise prise sur place (remarque 41).
+  ClientLocation? _here;
 
   Map<String, dynamic>? get _phone =>
       widget.phoneClient ?? AppScope.read(context).phoneClient;
@@ -76,41 +77,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final c = _client;
     _quartierId = c['quartierId'] as String?;
     _quartier = '${c['quartier'] ?? ''}';
-    final loc = widget.location;
-    if (loc != null && _phone == null) {
-      _detecting = true;
-      QuartierService.active().first
-          .then((list) => detectQuartier(loc, list))
-          .then((d) {
-            if (mounted) {
-              setState(() {
-                _detected = d;
-                _detecting = false;
-              });
-            }
-          })
-          .catchError((_) {
-            if (mounted) setState(() => _detecting = false);
-          });
-    }
   }
-
-  bool get _mismatch =>
-      _detected != null &&
-      normalizeName(_detected!.nom) != normalizeName(_quartier);
-
-  /// Position envoyee pour l'intervention : seulement si la prestation a
-  /// lieu la ou se trouve le telephone.
-  ClientLocation? get _interventionLocation =>
-      _phone != null || _place == 'autre' ? null : widget.location;
-
-  void _chooseHere() => setState(() {
-    _place = 'ici';
-    if (_detected != null) {
-      _quartier = _detected!.nom;
-      _quartierId = _detected!.id;
-    }
-  });
 
   @override
   void dispose() {
@@ -122,14 +89,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _confirm() async {
     if (!_form.currentState!.validate()) return;
-    if (_mismatch && _place == null) {
+    if (_phone == null && _place == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             pick(
               context,
-              'Indiquez où a lieu la prestation : ici ou à une autre adresse.',
-              'حدد مكان الخدمة: هنا أو في عنوان آخر.',
+              'Dites-nous si vous êtes sur le lieu de la prestation.',
+              'أخبرنا هل أنت في مكان الخدمة.',
             ),
           ),
         ),
@@ -146,23 +113,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final error = tr(context, 'sendError');
     final langue = Localizations.localeOf(context).languageCode;
     setState(() => _sending = true);
-    // Position fraiche et precise au moment d'envoyer (remarque 39).
-    ClientLocation? fresh;
-    if (_phone == null) {
-      try {
-        fresh = await detectLocation(ask: false)
-            .timeout(const Duration(seconds: 25), onTimeout: () => null);
-      } catch (_) {}
-    }
-    final phonePos = fresh ?? widget.location;
-    final where = _phone != null || _place == 'autre' ? null : phonePos;
+    // Position prise sur place seulement (1.7.0) : rien si c'est ailleurs.
+    final where = _phone == null && _place == 'ici' ? _here : null;
     try {
       final (status, numero) = await OrderService.create(
         client: _client,
         byDirection: _phone != null,
-        detectedQuartier: _detected?.nom,
-        place: _place ?? (_phone != null ? 'telephone' : 'ici'),
-        clientPosition: phonePos,
+        detectedQuartier: null,
+        place: _place ?? (_phone != null ? 'telephone' : 'autre'),
+        clientPosition: where,
         category: widget.category,
         service: widget.service,
         lines: widget.lines,
@@ -208,7 +167,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final pricing = Pricing.of(widget.category, widget.lines);
-    final noGps = _interventionLocation == null;
     return Scaffold(
       appBar: AppBar(title: Text(tr(context, 'checkout'))),
       body: Form(
@@ -331,107 +289,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             sectionTitle(
               pick(context, 'Adresse d\'intervention', 'عنوان التدخل'),
             ),
-            if (_detecting)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  pick(
-                    context,
-                    'Vérification de votre quartier…',
-                    'جارٍ التحقق من حيّك…',
-                  ),
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-              ),
-            if (_detected != null && !_mismatch && _place == null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  pick(
-                    context,
-                    '✓ Position GPS confirmée : ${_detected!.nom}',
-                    '✓ تم تأكيد الموقع: ${_detected!.nom}',
-                  ),
-                  style: const TextStyle(
-                    color: Color(0xFF2E7D4F),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            if (_mismatch || _place != null && _detected != null)
-              Card(
-                color: const Color(0xFFFFF3E0),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        pick(
-                          context,
-                          'Votre téléphone est à : ${_detected!.nom}',
-                          'هاتفك موجود في: ${_detected!.nom}',
-                        ),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
-                        ),
-                      ),
-                      Text(
-                        pick(context, 'La prestation a lieu :', 'مكان الخدمة:'),
-                      ),
-                      RadioGroup<String>(
-                        groupValue: _place,
-                        onChanged: (v) => v == 'ici'
-                            ? _chooseHere()
-                            : setState(() => _place = v),
-                        child: Column(
-                          children: [
-                            RadioListTile<String>(
-                              value: 'ici',
-                              dense: true,
-                              activeColor: AppColors.orange,
-                              title: Text(
-                                pick(
-                                  context,
-                                  'Ici (${_detected!.nom})',
-                                  'هنا (${_detected!.nom})',
-                                ),
-                              ),
-                              subtitle: Text(
-                                pick(
-                                  context,
-                                  "L'équipe viendra à ma position GPS",
-                                  'سيأتي الفريق إلى موقعي',
-                                ),
-                              ),
-                            ),
-                            RadioListTile<String>(
-                              value: 'autre',
-                              dense: true,
-                              activeColor: AppColors.orange,
-                              title: Text(
-                                pick(
-                                  context,
-                                  'À une autre adresse',
-                                  'في عنوان آخر',
-                                ),
-                              ),
-                              subtitle: Text(
-                                pick(
-                                  context,
-                                  'Ex. : je suis au bureau, la prestation est à la maison',
-                                  'مثال: أنا في المكتب والخدمة في المنزل',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             StreamBuilder<List<Map<String, dynamic>>>(
               stream: QuartierService.active(),
               builder: (context, snap) {
@@ -462,43 +319,84 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               },
             ),
             const SizedBox(height: 12),
-            if (!noGps)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '${tr(context, 'yourPosition')} : $_interventionLocation',
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-              ),
             TextFormField(
               controller: _address,
-              validator: (v) => noGps && (v == null || v.trim().isEmpty)
-                  ? pick(
-                      context,
-                      'Sans GPS, l\'adresse est obligatoire',
-                      'بدون GPS العنوان إلزامي',
-                    )
+              maxLines: 2,
+              minLines: 1,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? tr(context, 'required')
                   : null,
               decoration: InputDecoration(
                 labelText: pick(
                   context,
-                  'Adresse (rue, maison…)',
-                  'العنوان (الشارع، المنزل…)',
+                  'Adresse d\'intervention',
+                  'عنوان التدخل',
+                ),
+                hintText: pick(
+                  context,
+                  'Ex. : à la maison, rue de l\'école, portail bleu',
+                  'مثال: في المنزل، شارع المدرسة، البوابة الزرقاء',
                 ),
               ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _landmark,
-              validator: (v) => noGps && (v == null || v.trim().isEmpty)
-                  ? pick(
-                      context,
-                      'Sans GPS, un repère est obligatoire',
-                      'بدون GPS العلامة المميزة إلزامية',
-                    )
-                  : null,
               decoration: InputDecoration(labelText: tr(context, 'landmark')),
             ),
+            if (_phone == null) ...[
+              const SizedBox(height: 16),
+              Text(
+                pick(
+                  context,
+                  'Êtes-vous en ce moment sur le lieu de la prestation ?',
+                  'هل أنت الآن في مكان الخدمة؟',
+                ),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+              RadioGroup<String>(
+                groupValue: _place,
+                onChanged: (v) => setState(() {
+                  _place = v;
+                  if (v != 'ici') _here = null;
+                }),
+                child: Column(
+                  children: [
+                    RadioListTile<String>(
+                      value: 'ici',
+                      activeColor: AppColors.orange,
+                      title: Text(pick(context, 'Oui, j\'y suis', 'نعم، أنا هناك')),
+                      subtitle: Text(
+                        pick(
+                          context,
+                          'Nous enregistrons votre position pour que l\'équipe vous trouve.',
+                          'نسجل موقعك ليجدك الفريق.',
+                        ),
+                      ),
+                    ),
+                    RadioListTile<String>(
+                      value: 'autre',
+                      activeColor: AppColors.orange,
+                      title: Text(
+                        pick(context, 'Non, c\'est ailleurs', 'لا، في مكان آخر'),
+                      ),
+                      subtitle: Text(
+                        pick(
+                          context,
+                          'L\'équipe vous appellera pour se repérer.',
+                          'سيتصل بك الفريق لتحديد المكان.',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_place == 'ici')
+                PrecisePosition(onChanged: (p) => _here = p),
+            ],
             if (!widget.quote) ...[
               sectionTitle(tr(context, 'payment')),
               RadioGroup<String>(

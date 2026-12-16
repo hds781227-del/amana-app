@@ -1,17 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../finance.dart';
 import '../l10n.dart';
+import '../map_view.dart';
 import '../models.dart';
 import '../orders.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'my_orders_screen.dart';
+import 'search_beep.dart';
 
 /// Statuts ou le client attend encore qu'une equipe accepte.
 const waitingStatuses = {'nouvelle', 'attente_affectation', 'affectee'};
@@ -56,24 +56,11 @@ class _SearchingRippleState extends State<SearchingRipple>
           children: [
             if (hasPos)
               IgnorePointer(
-                child: FlutterMap(
-                  options: MapOptions(
-                    initialCenter: LatLng(
-                      (p['lat'] as num).toDouble(),
-                      (p['lng'] as num).toDouble(),
-                    ),
-                    initialZoom: 15,
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.none,
-                    ),
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.tappaulamana.amanaApp',
-                    ),
-                  ],
+                child: AmanaMap(
+                  lat: (p['lat'] as num).toDouble(),
+                  lng: (p['lng'] as num).toDouble(),
+                  zoom: 16,
+                  interactive: false,
                 ),
               )
             else
@@ -203,6 +190,7 @@ class SearchingScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 16, color: AppColors.muted),
                 ),
+                const SearchBeep(),
               ] else ...[
                 const SizedBox(height: 12),
                 const Icon(
