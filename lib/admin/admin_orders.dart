@@ -483,8 +483,9 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
                               );
                               if (context.mounted) Navigator.of(context).pop();
                             } catch (e) {
-                              if (context.mounted)
+                              if (context.mounted) {
                                 snack(context, '$e', error: true);
+                              }
                               if (mounted) setState(() => _busy = false);
                             }
                           },

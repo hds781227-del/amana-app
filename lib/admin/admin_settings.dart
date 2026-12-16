@@ -273,8 +273,9 @@ class TeamsView extends StatelessWidget {
               "E-mail du compte de l'équipe",
               label: 'E-mail',
             );
-            if (email == null || !email.contains('@') || !context.mounted)
+            if (email == null || !email.contains('@') || !context.mounted) {
               return;
+            }
             final team = await showDialog<String>(
               context: context,
               builder: (ctx) => SimpleDialog(
@@ -341,8 +342,9 @@ class QuartiersView extends StatelessWidget {
                   'Nouveau quartier',
                   label: 'Nom',
                 );
-                if (n != null && n.isNotEmpty)
+                if (n != null && n.isNotEmpty) {
                   await QuartierService.save(nom: n);
+                }
               },
             ),
             OutlinedButton.icon(

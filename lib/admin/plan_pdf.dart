@@ -76,7 +76,7 @@ Future<Uint8List> planningPdf({
       r.label == 'R' && r.order == null ? 'disponibilité' : hours,
       r.order,
     );
-    if (i == 0 || i == 2)
+    if (i == 0 || i == 2) {
       line(
         '',
         'DÉPLACEMENT',
@@ -84,6 +84,7 @@ Future<Uint8List> planningPdf({
         null,
         grey,
       );
+    }
     if (i == 1) line('', 'PAUSE', '12h30 - 13h00', null, grey);
   }
 
