@@ -232,31 +232,21 @@ void main() {
       'dateIntervention': day,
       'equipesPrecedentes': ?prev,
     };
-    test('chaque commande dans son creneau, puis la reserve', () {
+    test('liste simple sans creneaux (1.7.1)', () {
       final rows = teamDayPlan(
         [
           o('X1', '10:30'),
           o('X2', '08:15'),
           o('X3', null),
-          o('X4', '15:30'),
-          o('X5', '10:45'), // creneau 2 deja pris -> premier libre
-          o('X6', null),
-          o('X7', null), // 7e : ligne de reserve en plus
           o('B1', '08:00', team: 'B'),
         ],
         'A',
         day,
       );
-      final ids = [for (final r in rows) r.order?['id']];
-      expect(ids.take(4), ['X2', 'X1', 'X5', 'X4']);
-      expect(rows[4].label, 'R');
-      expect(ids.skip(4).whereType<String>().toSet(), {'X3', 'X6', 'X7'});
-      expect(ids.contains('B1'), isFalse);
-    });
-    test('prochain creneau libre', () {
-      final orders = [o('X1', '08:00'), o('X2', '10:30')];
-      expect(nextFreeSlot(orders, 'A', DateTime(2026, 12, 15, 9)), '13:00');
-      expect(nextFreeSlot(const [], 'A', DateTime(2026, 12, 15, 7)), '08:00');
+      expect([for (final r in rows) r.order['id']], ['X2', 'X1', 'X3']);
+      expect([for (final r in rows) r.label], ['1', '2', '3']);
+      expect(rows[0].hours, '08h15');
+      expect(rows[2].hours, '—');
     });
     test('statuts du document', () {
       expect(planStatus(o('X', null, st: 'acceptee')), 'Confirmé');

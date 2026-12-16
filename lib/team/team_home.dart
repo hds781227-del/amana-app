@@ -302,13 +302,6 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     final ok = r == ClaimResult.ok;
     snack(context, claimMessage(context, r), error: !ok);
     if (!ok) return;
-    final h = await askArrivalTime(
-      context,
-      suggested: nextFreeSlot(_mine, team, DateTime.now()),
-    );
-    if (h != null && h.isNotEmpty) {
-      OrderService.setArrivalTime(d.reference, h, agent).ignore();
-    }
     if (mounted) _openMission(d, team);
   }
 
@@ -1239,20 +1232,7 @@ class _MissionScreenState extends State<MissionScreen> {
             ),
       error: !ok,
     );
-    if (ok) await _setTime(null, agent);
   });
-
-  Future<void> _setTime(String? current, [String? agent]) async {
-    final a = agent ?? await _agent();
-    if (a == null || !mounted) return;
-    final h = await askArrivalTime(
-      context,
-      current: current,
-      suggested: nextFreeSlot(widget.teamOrders(), widget.team, DateTime.now()),
-    );
-    if (h == null || h.isEmpty) return;
-    await OrderService.setArrivalTime(widget.doc.reference, h, a);
-  }
 
   Future<void> _claim() => _run(() async {
     if (widget.busy()) {
@@ -1277,7 +1257,6 @@ class _MissionScreenState extends State<MissionScreen> {
     if (!mounted) return;
     final ok = r == ClaimResult.ok;
     snack(context, claimMessage(context, r), error: !ok);
-    if (ok) await _setTime(null, agent);
   });
 
   Future<void> _next(Map<String, dynamic> o, String status) => _run(() async {
@@ -1369,27 +1348,6 @@ class _MissionScreenState extends State<MissionScreen> {
                   const Icon(Icons.schedule, color: AppColors.navy, size: 24),
                   const SizedBox(width: 6),
                   Expanded(child: Text(whenText(context, o), style: _mid)),
-                  if (mine && working)
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              () => _setTime('${o['heurePassage'] ?? ''}'),
-                            ),
-                      child: Text(
-                        o['heurePassage'] == null
-                            ? pick(context, 'Indiquer l\'heure', 'تحديد الساعة')
-                            : pick(
-                                context,
-                                'Modifier l\'heure',
-                                'تعديل الساعة',
-                              ),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
                 ],
               ),
               if (o['agentNom'] != null)
@@ -1787,7 +1745,7 @@ class DayPlanTable extends StatelessWidget {
       color: AppColors.navy,
     );
     final normal = TextStyle(fontSize: fs, fontWeight: FontWeight.w600);
-    final filled = rows.where((r) => r.order != null).length;
+    final filled = rows.length;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -1797,82 +1755,62 @@ class DayPlanTable extends StatelessWidget {
             Text(
               pick(
                 context,
-                '$filled prestation(s) prévue(s) · moyenne 4 par jour',
-                '$filled خدمة مبرمجة · المعدل 4 يوميًا',
+                '$filled prestation(s) prévue(s)',
+                '$filled خدمة مبرمجة',
               ),
               style: const TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 6),
             for (final r in rows)
-              if (r.label != 'R' || r.order != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: AppColors.border)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 26, child: Text(r.label, style: bold)),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 26, child: Text(r.label, style: bold)),
+                    if (r.from.isNotEmpty)
                       SizedBox(
-                        width: big ? 118 : 104,
+                        width: big ? 70 : 60,
                         child: Text(r.hours, style: bold),
                       ),
-                      Expanded(
-                        child: r.order == null
-                            ? Text(
-                                pick(context, 'Libre', 'متاح'),
-                                style: normal.copyWith(color: AppColors.muted),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${r.order!['nom'] ?? ''}',
-                                    style: normal,
-                                  ),
-                                  Text(
-                                    '${r.order!['quartier'] ?? ''} · ${r.order!['telephone'] ?? ''}',
-                                    style: TextStyle(
-                                      fontSize: fs - 2,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                      if (r.order != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: statusColor(r.order!['statut']),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            planStatus(r.order!, forTeam: forTeam),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${r.order['nom'] ?? ''}', style: normal),
+                          Text(
+                            '${r.order['quartier'] ?? ''} · ${r.order['telephone'] ?? ''}',
+                            style: TextStyle(
+                              fontSize: fs - 2,
+                              color: AppColors.muted,
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor(r.order['statut']),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        planStatus(r.order, forTeam: forTeam),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                pick(
-                  context,
-                  'Pause 12h30 – 13h00 · 30 min de déplacement entre deux prestations',
-                  'استراحة 12:30 – 13:00 · 30 دقيقة تنقل بين خدمتين',
-                ),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
-            ),
           ],
         ),
       ),

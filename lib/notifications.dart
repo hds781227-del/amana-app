@@ -83,6 +83,7 @@ class Notifier {
     Query<Map<String, dynamic>>? q;
     switch (state.role) {
       case Role.direction:
+        _clientService = false;
         _ring(state, 'direction', null, ar);
         q = db
             .collection('commandes')
@@ -105,6 +106,7 @@ class Notifier {
               }
             }, onError: (_) {});
       case Role.team:
+        _clientService = false;
         if (state.team != null) {
           _ring(state, 'team', state.team, ar);
           q = db.collection('commandes').where('equipe', isEqualTo: state.team);
@@ -192,7 +194,10 @@ class Notifier {
           ? 'هكذا يرن الهاتف عند وصول طلب جديد.'
           : 'C\'est ainsi que le téléphone sonnera à chaque nouvelle commande.',
     );
-    Future.delayed(const Duration(seconds: 20), () => _plugin.cancel(id: 499999));
+    Future.delayed(
+      const Duration(seconds: 20),
+      () => _plugin.cancel(id: 499999),
+    );
   }
 
   static void stop() {

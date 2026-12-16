@@ -65,28 +65,11 @@ Future<Uint8List> planningPdf({
   }
 
   const grey = PdfColor.fromInt(0xFFEFF1F4);
-  for (var i = 0; i < rows.length; i++) {
-    final r = rows[i];
-    final hours = r.hours.replaceAll('–', '-');
-    line(
-      r.label,
-      r.order == null
-          ? (r.label == 'R' ? 'C. DE RÉSERVE' : 'CLIENT ${r.label}')
-          : clean(r.order!['nom']),
-      r.label == 'R' && r.order == null ? 'disponibilité' : hours,
-      r.order,
-    );
-    if (i == 0 || i == 2) {
-      line(
-        '',
-        'DÉPLACEMENT',
-        i == 0 ? '10h00 - 10h30' : '15h00 - 15h30',
-        null,
-        grey,
-      );
-    }
-    if (i == 1) line('', 'PAUSE', '12h30 - 13h00', null, grey);
+  // Liste simple, sans creneaux (remarque 60).
+  for (final r in rows) {
+    line(r.label, clean(r.order['nom']), r.hours, r.order);
   }
+  if (rows.isEmpty) line('', 'Aucune prestation ce jour', '', null, grey);
 
   final doc = pw.Document(title: 'Planning équipe $team');
   doc.addPage(

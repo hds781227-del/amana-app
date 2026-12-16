@@ -76,7 +76,9 @@ class LiveTrip {
           'lat': p.latitude,
           'lng': p.longitude,
           'precision': p.accuracy.round(),
-          'vitesse': p.speed >= 0 ? double.parse(p.speed.toStringAsFixed(1)) : 0,
+          'vitesse': p.speed >= 0
+              ? double.parse(p.speed.toStringAsFixed(1))
+              : 0,
           'equipe': team,
           'le': FieldValue.serverTimestamp(),
         });
@@ -136,18 +138,15 @@ class LiveTripCard extends StatelessWidget {
             'موقع الفريق سيظهر قريبًا…',
           );
         } else if (cLat == null || cLng == null) {
-          line = pick(
-            context,
-            'L\'équipe est en chemin.',
-            'الفريق في الطريق.',
-          );
+          line = pick(context, 'L\'équipe est en chemin.', 'الفريق في الطريق.');
         } else {
           final est = tripEstimate(
             distanceMeters(tLat, tLng, cLat, cLng),
             (t?['vitesse'] as num?)?.toDouble(),
           );
           final at = DateTime.now().add(est.eta);
-          final hh = '${at.hour.toString().padLeft(2, '0')}h'
+          final hh =
+              '${at.hour.toString().padLeft(2, '0')}h'
               '${at.minute.toString().padLeft(2, '0')}';
           final min = est.eta.inMinutes < 1 ? 1 : est.eta.inMinutes;
           line = pick(
@@ -165,7 +164,12 @@ class LiveTripCard extends StatelessWidget {
               AppColors.orange,
             ),
           if (cLat != null && cLng != null)
-            MapPin(cLat, cLng, pick(context, 'Client', 'العميل'), AppColors.navy),
+            MapPin(
+              cLat,
+              cLng,
+              pick(context, 'Client', 'العميل'),
+              AppColors.navy,
+            ),
         ];
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 10),

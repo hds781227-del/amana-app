@@ -31,6 +31,17 @@ class BackgroundWatch {
   }) async {
     if (!supported) return false;
     try {
+      // Meme telephone utilise avant comme client (ou autre equipe) :
+      // on repart d'un service neuf, avec la bonne ecoute et le GPS
+      // (analyse 62b).
+      final before = await FlutterForegroundTask.getData<String>(key: 'role');
+      final beforeTeam = await FlutterForegroundTask.getData<String>(
+        key: 'team',
+      );
+      if (await FlutterForegroundTask.isRunningService &&
+          (before != role || (beforeTeam ?? '') != (team ?? ''))) {
+        await FlutterForegroundTask.stopService();
+      }
       FlutterForegroundTask.init(
         androidNotificationOptions: AndroidNotificationOptions(
           channelId: 'service_ecoute',

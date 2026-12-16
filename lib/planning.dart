@@ -1,5 +1,4 @@
 import 'finance.dart';
-import 'models.dart';
 
 /// Jour du planning d'une commande : date souhaitee si elle existe, sinon
 /// jour d'acceptation, sinon jour de creation.
@@ -32,21 +31,19 @@ int _minutes(String hhmm) {
       (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
 }
 
-/// Une ligne du planning : creneau (ou hors creneau) et commande eventuelle.
+/// Une ligne du planning : numero, heure de passage eventuelle, commande.
+/// Plus de creneaux horaires (remarque 60, 16/12) : l'heure d'arrivee
+/// vient du suivi en direct.
 class PlanRow {
-  final String label; // "1", "2", ... ou "R"
+  final String label;
   final String from;
-  final String to;
-  final Map<String, dynamic>? order;
-  const PlanRow(this.label, this.from, this.to, this.order);
-  String get hours =>
-      '${from.replaceAll(':', 'h')} – ${to.replaceAll(':', 'h')}';
+  final Map<String, dynamic> order;
+  const PlanRow(this.label, this.from, this.order);
+  String get hours => from.isEmpty ? '—' : from.replaceAll(':', 'h');
 }
 
-/// Planning d'une equipe pour un jour : les 4 creneaux, puis la reserve.
-/// Chaque commande va dans le creneau qui contient son heure de passage ;
-/// celles sans heure ou en double remplissent les creneaux libres, puis la
-/// reserve.
+/// Planning d'une equipe pour un jour : ses commandes, dans l'ordre
+/// (heure de passage si la direction l'a donnee, sinon ordre d'arrivee).
 List<PlanRow> teamDayPlan(
   Iterable<Map<String, dynamic>> orders,
   String team,
@@ -57,6 +54,8 @@ List<PlanRow> teamDayPlan(
       d.year == day.year &&
       d.month == day.month &&
       d.day == day.day;
+  int created(Map<String, dynamic> o) =>
+      asDate(o['creeLe'])?.millisecondsSinceEpoch ?? 0;
   final list =
       [
         for (final o in orders)
@@ -66,68 +65,13 @@ List<PlanRow> teamDayPlan(
                   )) &&
               sameDay(planDay(o)))
             o,
-      ]..sort(
-        (a, b) =>
-            _minutes('${a['heurePassage'] ?? '99:99'}')
-                .compareTo(_minutes('${b['heurePassage'] ?? '99:99'}')),
-      );
-  final slots = [...daySlots, ...reserveSlots];
-  final placed = List<Map<String, dynamic>?>.filled(slots.length, null);
-  final extra = <Map<String, dynamic>>[];
-  for (final o in list) {
-    final h = '${o['heurePassage'] ?? ''}';
-    var i = -1;
-    if (h.contains(':')) {
-      final m = _minutes(h);
-      i = slots.indexWhere(
-        (s) => m >= _minutes(s.$1) - 30 && m < _minutes(s.$2),
-      );
-    }
-    if (i >= 0 && placed[i] == null) {
-      placed[i] = o;
-    } else {
-      extra.add(o);
-    }
-  }
-  for (final o in extra) {
-    final i = placed.indexOf(null);
-    if (i >= 0) placed[i] = o;
-  }
-  final rows = <PlanRow>[
-    for (var i = 0; i < slots.length; i++)
-      PlanRow(
-        i < daySlots.length ? '${i + 1}' : 'R',
-        slots[i].$1,
-        slots[i].$2,
-        placed[i],
-      ),
+      ]..sort((a, b) {
+        final h = _minutes('${a['heurePassage'] ?? '99:99'}')
+            .compareTo(_minutes('${b['heurePassage'] ?? '99:99'}'));
+        return h != 0 ? h : created(a).compareTo(created(b));
+      });
+  return [
+    for (var i = 0; i < list.length; i++)
+      PlanRow('${i + 1}', '${list[i]['heurePassage'] ?? ''}', list[i]),
   ];
-  // Au-dela de 6 : lignes supplementaires sans creneau.
-  final shown = placed.whereType<Map<String, dynamic>>().toSet();
-  for (final o in list) {
-    if (!shown.contains(o)) {
-      rows.add(PlanRow('R', '${o['heurePassage'] ?? '—'}', '', o));
-    }
-  }
-  return rows;
 }
-
-/// Prochain creneau libre (heure de debut) pour une equipe aujourd'hui.
-String? nextFreeSlot(
-  Iterable<Map<String, dynamic>> teamOrders,
-  String team,
-  DateTime now,
-) {
-  final taken = {
-    for (final r in teamDayPlan(teamOrders, team, now))
-      if (r.order != null && busyOrDone(r.order!)) r.from,
-  };
-  final nowMin = now.hour * 60 + now.minute;
-  for (final s in [...daySlots, ...reserveSlots]) {
-    if (_minutes(s.$1) + 30 >= nowMin && !taken.contains(s.$1)) return s.$1;
-  }
-  return null;
-}
-
-bool busyOrDone(Map<String, dynamic> o) =>
-    o['statut'] != 'annulee' && o['statut'] != 'absent';

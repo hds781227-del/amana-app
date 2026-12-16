@@ -156,7 +156,7 @@ class ClientOrderScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.navy,
                       ),
-                      onPressed: () => callPhone(context, companyPhones.first),
+                      onPressed: () => showContacts(context),
                       icon: const Icon(Icons.phone),
                       label: Text(tr(context, 'call')),
                     ),
@@ -167,11 +167,8 @@ class ClientOrderScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF25D366),
                       ),
-                      onPressed: () => openWhatsApp(
-                        context,
-                        companyWhatsApp,
-                        'Commande ${o['numero']}',
-                      ),
+                      onPressed: () =>
+                          showContacts(context, 'Commande ${o['numero']}'),
                       icon: const Icon(Icons.chat),
                       label: const Text('WhatsApp'),
                     ),

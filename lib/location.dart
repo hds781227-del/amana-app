@@ -146,24 +146,22 @@ class SilentFix {
     }
     if (_sub != null) return;
     var first = true;
-    _sub =
-        preciseLocation(
-          max: const Duration(seconds: 90),
-          target: 5,
-        ).listen(
-          (p) {
-            // Nouvelle recherche : la position la plus recente compte.
-            if (first || _best == null || p.accuracy == null ||
-                (_best!.accuracy ?? 9999) >= p.accuracy!) {
-              _best = p;
-              _at = DateTime.now();
-            }
-            first = false;
-          },
-          onDone: () => _sub = null,
-          onError: (_) => _sub = null,
-          cancelOnError: true,
-        );
+    _sub = preciseLocation(max: const Duration(seconds: 90), target: 5).listen(
+      (p) {
+        // Nouvelle recherche : la position la plus recente compte.
+        if (first ||
+            _best == null ||
+            p.accuracy == null ||
+            (_best!.accuracy ?? 9999) >= p.accuracy!) {
+          _best = p;
+          _at = DateTime.now();
+        }
+        first = false;
+      },
+      onDone: () => _sub = null,
+      onError: (_) => _sub = null,
+      cancelOnError: true,
+    );
   }
 
   /// Meilleure position des 10 dernieres minutes, sinon rien.

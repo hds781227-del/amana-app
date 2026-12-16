@@ -52,9 +52,7 @@ Map<String, ({double average, int count})> teamAverages(
     sum[t] = (sum[t] ?? 0) + v;
     n[t] = (n[t] ?? 0) + 1;
   }
-  return {
-    for (final t in n.keys) t: (average: sum[t]! / n[t]!, count: n[t]!),
-  };
+  return {for (final t in n.keys) t: (average: sum[t]! / n[t]!, count: n[t]!)};
 }
 
 /// Avis qui demande l'attention de la direction.
@@ -175,11 +173,7 @@ class _RateTeamCardState extends State<RateTeamCard> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        pick(
-                          context,
-                          'Notez l\'équipe',
-                          'قيّم الفريق',
-                        ),
+                        pick(context, 'Notez l\'équipe', 'قيّم الفريق'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 20,
@@ -222,7 +216,9 @@ class _RateTeamCardState extends State<RateTeamCard> {
                       ),
                       ElevatedButton(
                         onPressed: _note == 0 || _busy ? null : _send,
-                        child: Text(pick(context, 'Envoyer ma note', 'إرسال التقييم')),
+                        child: Text(
+                          pick(context, 'Envoyer ma note', 'إرسال التقييم'),
+                        ),
                       ),
                     ],
                   ),
@@ -239,37 +235,38 @@ class TeamStars extends StatelessWidget {
   const TeamStars({super.key, required this.team});
 
   @override
-  Widget build(BuildContext context) =>
-      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: stars.where('equipe', isEqualTo: team).snapshots(),
-        builder: (context, snap) {
-          final a = teamAverages([
-            for (final d in snap.data?.docs ?? const []) d.data(),
-          ])[team];
-          return Card(
-            child: ListTile(
-              leading: const Icon(Icons.star, color: AppColors.orange, size: 36),
-              title: Text(
-                pick(context, 'Notes des clients', 'تقييمات العملاء'),
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                a == null
-                    ? pick(context, 'Pas encore de note.', 'لا توجد تقييمات بعد.')
-                    : pick(
-                        context,
-                        '${averageText(a.average)} / 5 sur ${a.count} note(s)',
-                        '${averageText(a.average)} / 5 من ${a.count} تقييم',
-                      ),
-                style: const TextStyle(fontSize: 17),
-              ),
-              trailing: a == null
-                  ? null
-                  : StarRow(value: a.average.round(), size: 20),
-            ),
-          );
-        },
+  Widget build(
+    BuildContext context,
+  ) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: stars.where('equipe', isEqualTo: team).snapshots(),
+    builder: (context, snap) {
+      final a = teamAverages([
+        for (final d in snap.data?.docs ?? const []) d.data(),
+      ])[team];
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.star, color: AppColors.orange, size: 36),
+          title: Text(
+            pick(context, 'Notes des clients', 'تقييمات العملاء'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(
+            a == null
+                ? pick(context, 'Pas encore de note.', 'لا توجد تقييمات بعد.')
+                : pick(
+                    context,
+                    '${averageText(a.average)} / 5 sur ${a.count} note(s)',
+                    '${averageText(a.average)} / 5 من ${a.count} تقييم',
+                  ),
+            style: const TextStyle(fontSize: 17),
+          ),
+          trailing: a == null
+              ? null
+              : StarRow(value: a.average.round(), size: 20),
+        ),
       );
+    },
+  );
 }
 
 /// Direction : classement des equipes et avis a surveiller.
@@ -277,76 +274,77 @@ class ReviewsAdminView extends StatelessWidget {
   const ReviewsAdminView({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: reviews.orderBy('le', descending: true).limit(300).snapshots(),
-        builder: (context, snap) {
-          final docs = snap.data?.docs ?? const [];
-          final avg = teamAverages([for (final d in docs) d.data()]).entries
-              .toList()
+  Widget build(
+    BuildContext context,
+  ) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: reviews.orderBy('le', descending: true).limit(300).snapshots(),
+    builder: (context, snap) {
+      final docs = snap.data?.docs ?? const [];
+      final avg =
+          teamAverages([for (final d in docs) d.data()]).entries.toList()
             ..sort((a, b) => b.value.average.compareTo(a.value.average));
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              const Text(
-                'Classement des équipes',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
+      return ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Text(
+            'Classement des équipes',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          if (avg.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Aucune note pour le moment.'),
+            ),
+          for (final (i, e) in avg.indexed)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: i == 0 ? AppColors.orange : AppColors.navy,
+                foregroundColor: AppColors.white,
+                child: Text('${i + 1}'),
               ),
-              if (avg.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text('Aucune note pour le moment.'),
-                ),
-              for (final (i, e) in avg.indexed)
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: i == 0 ? AppColors.orange : AppColors.navy,
-                    foregroundColor: AppColors.white,
-                    child: Text('${i + 1}'),
-                  ),
-                  title: Text('Équipe ${e.key}'),
-                  subtitle: Text(
-                    '${averageText(e.value.average)} / 5 · ${e.value.count} note(s)',
-                  ),
-                  trailing: StarRow(value: e.value.average.round(), size: 18),
-                ),
-              const Divider(),
-              const Text(
-                'Derniers avis',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
+              title: Text('Équipe ${e.key}'),
+              subtitle: Text(
+                '${averageText(e.value.average)} / 5 · ${e.value.count} note(s)',
               ),
-              for (final d in docs)
-                Card(
-                  color: reviewAlert(d.data()) ? const Color(0xFFFFEBEE) : null,
-                  child: ListTile(
-                    title: Row(
-                      children: [
-                        StarRow(
-                          value: (d.f('note') as num?)?.toInt() ?? 0,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text('Équipe ${d.f('equipe') ?? ''}'),
-                      ],
+              trailing: StarRow(value: e.value.average.round(), size: 18),
+            ),
+          const Divider(),
+          const Text(
+            'Derniers avis',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          for (final d in docs)
+            Card(
+              color: reviewAlert(d.data()) ? const Color(0xFFFFEBEE) : null,
+              child: ListTile(
+                title: Row(
+                  children: [
+                    StarRow(
+                      value: (d.f('note') as num?)?.toInt() ?? 0,
+                      size: 18,
                     ),
-                    subtitle: Text(
-                      'Commande ${d.id}'
-                      '${'${d.f('commentaire') ?? ''}'.isEmpty ? '' : '\n« ${d.f('commentaire')} »'}'
-                      '${d.f('revenir') == true ? '\n⚠ Le client demande que l\'équipe revienne.' : ''}',
-                    ),
-                    isThreeLine: true,
-                  ),
+                    const SizedBox(width: 8),
+                    Text('Équipe ${d.f('equipe') ?? ''}'),
+                  ],
                 ),
-            ],
-          );
-        },
+                subtitle: Text(
+                  'Commande ${d.id}'
+                  '${'${d.f('commentaire') ?? ''}'.isEmpty ? '' : '\n« ${d.f('commentaire')} »'}'
+                  '${d.f('revenir') == true ? '\n⚠ Le client demande que l\'équipe revienne.' : ''}',
+                ),
+                isThreeLine: true,
+              ),
+            ),
+        ],
       );
+    },
+  );
 }

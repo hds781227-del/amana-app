@@ -78,11 +78,33 @@ const vehicleIcons = <IconSpec>[
 class ServiceIcon extends StatelessWidget {
   final IconSpec spec;
   final double size;
-  const ServiceIcon(this.spec, {super.key, this.size = 44});
 
-  factory ServiceIcon.of(String id, {double size = 44}) => ServiceIcon(
-    serviceIcons[id] ?? (Icons.check_circle, AppColors.navy),
+  /// Dessin sur mesure (matelas, salle a manger : remarque 52).
+  final CustomPainter? painter;
+  const ServiceIcon(this.spec, {super.key, this.size = 44, this.painter});
+
+  factory ServiceIcon.of(String id, {double size = 44, Color? color}) {
+    final spec = serviceIcons[id] ?? (Icons.check_circle, AppColors.navy);
+    return ServiceIcon(
+      (spec.$1, color ?? spec.$2),
+      size: size,
+      painter: switch (id) {
+        'matelas' => const MattressPainter(),
+        'salle' => const DiningPainter(),
+        _ => null,
+      },
+    );
+  }
+
+  /// Matelas dessine a sa taille : [scale] de 0,5 (1 place) a 1 (3 places).
+  factory ServiceIcon.mattress(
+    double scale, {
+    double size = 44,
+    Color? color,
+  }) => ServiceIcon(
+    (Icons.bed, color ?? Palette.purple),
     size: size,
+    painter: MattressPainter(scale),
   );
 
   @override
@@ -93,8 +115,119 @@ class ServiceIcon extends StatelessWidget {
       color: spec.$2,
       borderRadius: BorderRadius.circular(size * 0.28),
     ),
-    child: Icon(spec.$1, color: Colors.white, size: size * 0.58),
+    child: painter != null
+        ? CustomPaint(painter: painter)
+        : Icon(spec.$1, color: Colors.white, size: size * 0.58),
   );
+}
+
+/// Couleurs variees pour les lignes d'une meme liste (remarque 52).
+const rowColors = [
+  Palette.blue,
+  Palette.green,
+  Palette.purple,
+  Palette.teal,
+  Palette.red,
+  Palette.brown,
+  Palette.orange,
+];
+
+/// Matelas vu de trois quarts : dessus capitonne et epaisseur.
+class MattressPainter extends CustomPainter {
+  final double scale;
+  const MattressPainter([this.scale = 1]);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final k = scale.clamp(0.0, 1.0);
+    final w = s.width * (0.46 + 0.36 * k);
+    final left = (s.width - w) / 2;
+    final depth = s.height * 0.22;
+    final thick = s.height * 0.2;
+    final top = (s.height - depth - thick) / 2;
+    final skew = s.width * 0.1;
+    final r = s.width * 0.04;
+    // Dessus du matelas (vu en perspective).
+    final topFace = Path()
+      ..moveTo(left + skew + r, top)
+      ..lineTo(left + w - r, top)
+      ..quadraticBezierTo(left + w, top, left + w - r * 0.6, top + r)
+      ..lineTo(left + w - skew, top + depth)
+      ..lineTo(left, top + depth)
+      ..lineTo(left + skew, top + r)
+      ..quadraticBezierTo(left + skew, top, left + skew + r, top)
+      ..close();
+    canvas.drawPath(topFace, Paint()..color = Colors.white);
+    // Epaisseur (face avant).
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromLTWH(left, top + depth, w - skew, thick),
+        bottomLeft: Radius.circular(r),
+        bottomRight: Radius.circular(r),
+      ),
+      Paint()..color = Colors.white.withValues(alpha: 0.72),
+    );
+    // Bord cousu entre le dessus et la face avant.
+    final seam = Paint()
+      ..color = Colors.black.withValues(alpha: 0.22)
+      ..strokeWidth = s.width * 0.018;
+    canvas.drawLine(
+      Offset(left, top + depth),
+      Offset(left + w - skew, top + depth),
+      seam,
+    );
+    // Capitons (boutons) sur le dessus : plus nombreux si plus grand.
+    final cols = 2 + (2 * k).round();
+    final dot = Paint()..color = Colors.black.withValues(alpha: 0.22);
+    for (var row = 0; row < 2; row++) {
+      final y = top + depth * (0.35 + 0.35 * row);
+      final shift = skew * (1 - (y - top) / depth);
+      for (var c = 0; c < cols; c++) {
+        final x =
+            left + shift + (w - skew) * (c + 0.5 + row * 0.25) / (cols + 0.25);
+        canvas.drawCircle(Offset(x, y), s.width * 0.018, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(MattressPainter old) => old.scale != scale;
+}
+
+/// Salle a manger : une table et deux chaises.
+class DiningPainter extends CustomPainter {
+  const DiningPainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint()
+      ..color = Colors.white
+      ..strokeWidth = s.width * 0.06
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final w = s.width, h = s.height;
+    // Plateau et pieds de la table.
+    canvas.drawLine(Offset(w * 0.32, h * 0.48), Offset(w * 0.68, h * 0.48), p);
+    canvas.drawLine(Offset(w * 0.38, h * 0.48), Offset(w * 0.38, h * 0.76), p);
+    canvas.drawLine(Offset(w * 0.62, h * 0.48), Offset(w * 0.62, h * 0.76), p);
+    // Assiette sur la table.
+    canvas.drawCircle(
+      Offset(w * 0.5, h * 0.4),
+      w * 0.05,
+      Paint()..color = Colors.white,
+    );
+    // Chaise gauche : dossier, assise, pied.
+    canvas.drawLine(Offset(w * 0.16, h * 0.3), Offset(w * 0.16, h * 0.76), p);
+    canvas.drawLine(Offset(w * 0.16, h * 0.56), Offset(w * 0.28, h * 0.56), p);
+    canvas.drawLine(Offset(w * 0.28, h * 0.56), Offset(w * 0.28, h * 0.76), p);
+    // Chaise droite.
+    canvas.drawLine(Offset(w * 0.84, h * 0.3), Offset(w * 0.84, h * 0.76), p);
+    canvas.drawLine(Offset(w * 0.84, h * 0.56), Offset(w * 0.72, h * 0.56), p);
+    canvas.drawLine(Offset(w * 0.72, h * 0.56), Offset(w * 0.72, h * 0.76), p);
+  }
+
+  @override
+  bool shouldRepaint(DiningPainter old) => false;
 }
 
 /// Style des montants : bleu marine, gras, bien lisible (decision 12/12).

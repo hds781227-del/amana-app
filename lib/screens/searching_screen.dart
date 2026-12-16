@@ -8,7 +8,6 @@ import '../live_trip.dart';
 import '../finance.dart';
 import '../l10n.dart';
 import '../map_view.dart';
-import '../models.dart';
 import '../orders.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -258,7 +257,10 @@ class SearchingScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.navy,
                       ),
-                      onPressed: () => callPhone(context, companyPhones.first),
+                      onPressed: () => showContacts(
+                        context,
+                        'Commande ${o?['numero'] ?? orderId}',
+                      ),
                       icon: const Icon(Icons.phone),
                       label: Text(tr(context, 'call')),
                     ),

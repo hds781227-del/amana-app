@@ -20,12 +20,11 @@ void main() {
         [7500, 10000, 15000, 20000],
       );
       expect(
-        [p['canape3'], p['canape4'], p['canape5'], p['canape6']],
-        [20000, 25000, 30000, 35000],
+        [p['canape3'], p['canape4'], p['canape5'], p['canape6'], p['canape7']],
+        [20000, 25000, 30000, 35000, 40000],
       );
-      // Canape 7 places : prix pas encore donne, donc sur devis.
-      expect(p.containsKey('canape7'), isFalse);
-      expect(sofaSizes.last.price, isNull);
+      // Salon 7 pieces : 40 000 (remarque 51, 16/12).
+      expect(sofaSizes.last.price, 40000);
     });
 
     test('Locaux : bureau 4 x 5 = 20 m2 x 2 500 = 50 000', () {

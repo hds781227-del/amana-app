@@ -90,9 +90,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _say(String fr, String ar) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(pick(context, fr, ar))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(pick(context, fr, ar))));
   }
 
   Future<void> _confirm() async {
@@ -176,9 +175,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$error (${e.code})')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error (${e.code})')));
     }
   }
 
@@ -362,8 +360,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? tr(context, 'required')
                   : null,
-              decoration: InputDecoration(
-                labelText: tr(context, 'landmark')),
+              decoration: InputDecoration(labelText: tr(context, 'landmark')),
             ),
             if (_phone == null) ...[
               const SizedBox(height: 16),
@@ -389,7 +386,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     RadioListTile<String>(
                       value: 'ici',
                       activeColor: AppColors.orange,
-                      title: Text(pick(context, 'Oui, j\'y suis', 'نعم، أنا هناك')),
+                      title: Text(
+                        pick(context, 'Oui, j\'y suis', 'نعم، أنا هناك'),
+                      ),
                       subtitle: Text(
                         pick(
                           context,
@@ -402,7 +401,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       value: 'autre',
                       activeColor: AppColors.orange,
                       title: Text(
-                        pick(context, 'Non, c\'est ailleurs', 'لا، في مكان آخر'),
+                        pick(
+                          context,
+                          'Non, c\'est ailleurs',
+                          'لا، في مكان آخر',
+                        ),
                       ),
                       subtitle: Text(
                         pick(
@@ -415,8 +418,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ],
                 ),
               ),
-              if (_place == 'ici')
-                PrecisePosition(onChanged: (p) => _here = p),
+              if (_place == 'ici') PrecisePosition(onChanged: (p) => _here = p),
             ],
             if (!widget.quote) ...[
               sectionTitle(tr(context, 'payment')),

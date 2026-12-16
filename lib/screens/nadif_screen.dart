@@ -102,6 +102,26 @@ class _NadifScreenState extends State<NadifScreen> {
   );
 
   /// Une ligne par taille : nom, prix et compteur − 0 + (remarque 50).
+  /// Icone de la ligne : couleur differente par taille, et matelas
+  /// dessine du plus petit au plus grand (remarque 52).
+  Widget _rowIcon(SizeOption o, String iconId) {
+    if (iconId == 'matelas') {
+      final i = mattressSizes.indexOf(o);
+      final n = mattressSizes.length;
+      return ServiceIcon.mattress(
+        n <= 1 ? 1 : i / (n - 1),
+        size: 40,
+        color: rowColors[(i + 2) % rowColors.length],
+      );
+    }
+    final i = sofaSizes.indexOf(o);
+    return ServiceIcon.of(
+      iconId,
+      size: 40,
+      color: i < 0 ? null : rowColors[i % rowColors.length],
+    );
+  }
+
   Widget _sizeRow(SizeOption o, String iconId) {
     final n = _qty[o.id] ?? 0;
     final chosen = n > 0;
@@ -118,7 +138,7 @@ class _NadifScreenState extends State<NadifScreen> {
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
         child: Row(
           children: [
-            ServiceIcon.of(iconId, size: 36),
+            _rowIcon(o, iconId),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -154,11 +174,7 @@ class _NadifScreenState extends State<NadifScreen> {
                 child: Text(pick(context, 'Demander', 'اطلب')),
               )
             else
-              _stepper(
-                n,
-                (v) => setState(() => _qty[o.id] = v),
-                min: 0,
-              ),
+              _stepper(n, (v) => setState(() => _qty[o.id] = v), min: 0),
           ],
         ),
       ),

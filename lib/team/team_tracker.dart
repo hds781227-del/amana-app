@@ -49,10 +49,11 @@ class PositionSender {
           perm == LocationPermission.deniedForever) {
         return;
       }
-      // Plusieurs mesures (15 s au plus), on garde la meilleure (1.7.0).
+      // Plusieurs mesures, on garde la meilleure (1.7.0) : 15 s au plus
+      // au premier envoi, 5 s ensuite pour menager la batterie (62f).
       ClientLocation? p;
       await for (final l in preciseLocation(
-        max: const Duration(seconds: 15),
+        max: Duration(seconds: _lat == null || force ? 15 : 5),
         target: 15,
       )) {
         p = l;

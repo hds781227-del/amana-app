@@ -99,8 +99,8 @@ const expenseKinds = {
 };
 
 /// Contact de l'entreprise (indicatif +235).
-const companyPhones = ['+23560057978', '+23595153559'];
-const companyWhatsApp = '23560057978';
+/// Un numero par responsable, tous sur WhatsApp (remarque 55).
+const companyPhones = ['+23560057978', '+23560058461', '+23561706035'];
 
 /// Ville de lancement. Les quartiers portent un champ `ville` pour pouvoir
 /// ajouter d'autres villes plus tard sans changer l'appli.

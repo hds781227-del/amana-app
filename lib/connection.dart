@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,10 +118,23 @@ class RulesCheckBanner extends StatefulWidget {
 
 class _RulesCheckBannerState extends State<RulesCheckBanner> {
   static bool? _old; // memorise pendant la session
+  Timer? _again;
+
   @override
   void initState() {
     super.initState();
     if (_old == null) _check();
+    // Tant que les regles sont anciennes : on reverifie toutes les 2 min
+    // (le bandeau disparait des la publication, analyse 62e).
+    _again = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (_old == true) _check();
+    });
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
   }
 
   Future<void> _check() async {

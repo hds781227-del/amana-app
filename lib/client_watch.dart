@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'finance.dart';
 import 'models.dart';
 
 /// Message a montrer au client quand sa commande change (null = rien).
@@ -43,8 +44,16 @@ import 'models.dart';
 }
 
 /// Le client a-t-il une commande qui merite d'etre suivie appli fermee ?
-bool clientHasActive(Iterable<Map<String, dynamic>> orders) =>
-    orders.any((o) => activeStatuses.contains(o['statut']));
+/// Une commande sans nouvelle depuis 24 h ne compte plus : la
+/// notification fixe ne reste pas pour toujours (analyse 62c).
+bool clientHasActive(Iterable<Map<String, dynamic>> orders, [DateTime? now]) {
+  final t = now ?? DateTime.now();
+  return orders.any((o) {
+    if (!activeStatuses.contains(o['statut'])) return false;
+    final last = asDate(o['majLe']) ?? asDate(o['creeLe']);
+    return last == null || t.difference(last) < const Duration(hours: 24);
+  });
+}
 
 /// Suivi des commandes du client dans le service Android (1.6.0) : le
 /// client est prevenu meme appli fermee quand une equipe accepte, donne
@@ -63,6 +72,8 @@ class ClientWatch {
   });
 
   StreamSubscription? _sub;
+  Timer? _check;
+  List<Map<String, dynamic>> _orders = const [];
   final Map<String, (Object?, Object?)> _last = {};
   int _id = 300000;
 
@@ -72,6 +83,10 @@ class ClientWatch {
         .where('clientId', isEqualTo: uid)
         .snapshots()
         .listen(_onSnap, onError: (_) {});
+    // Sans nouvelle depuis 24 h : on s'arrete aussi (analyse 62c).
+    _check = Timer.periodic(const Duration(minutes: 30), (_) {
+      if (_orders.isNotEmpty && !clientHasActive(_orders)) onIdle();
+    });
   }
 
   void _onSnap(QuerySnapshot<Map<String, dynamic>> snap) {
@@ -84,7 +99,8 @@ class ClientWatch {
       final m = clientMessage(before.$1, before.$2, d, ar);
       if (m != null) _show(m.title, m.body);
     }
-    if (!clientHasActive(snap.docs.map((d) => d.data()))) onIdle();
+    _orders = [for (final d in snap.docs) d.data()];
+    if (!clientHasActive(_orders)) onIdle();
   }
 
   Future<void> _show(String title, String body) async {
@@ -106,5 +122,8 @@ class ClientWatch {
     } catch (_) {}
   }
 
-  void stop() => _sub?.cancel();
+  void stop() {
+    _sub?.cancel();
+    _check?.cancel();
+  }
 }

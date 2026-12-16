@@ -5,7 +5,6 @@ import '../catalog.dart';
 import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'auto_screen.dart';
@@ -222,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
                   ),
-                  onPressed: () => callPhone(context, companyPhones.first),
+                  onPressed: () => showContacts(context),
                   icon: const Icon(Icons.phone),
                   label: Text(tr(context, 'call')),
                 ),
@@ -233,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF25D366),
                   ),
-                  onPressed: () => openWhatsApp(context, companyWhatsApp),
+                  onPressed: () => showContacts(context),
                   icon: const Icon(Icons.chat),
                   label: const Text('WhatsApp'),
                 ),
@@ -291,7 +290,11 @@ class WelcomeGreeting extends StatelessWidget {
                 'Heureux de vous retrouver ! Passez votre commande en quelques secondes, nous nous occupons du reste.',
                 'سعداء بلقائك مجددًا! اطلب خدمتك في ثوانٍ، ونحن نتكفّل بالباقي.',
               ),
-              style: const TextStyle(fontSize: 15, color: Colors.white, height: 1.35),
+              style: const TextStyle(
+                fontSize: 15,
+                color: Colors.white,
+                height: 1.35,
+              ),
             ),
           ],
         ),

@@ -29,12 +29,8 @@ class _OtherServicesScreenState extends State<OtherServicesScreen> {
 
   List<OrderLine> get _lines => [
     for (final id in otherBuiltInIds)
-      if (_qty[id]! > 0) OrderLine(
-          _svc(id).name.fr,
-          _qty[id]!,
-          _svc(id).price,
-          code: id,
-        ),
+      if (_qty[id]! > 0)
+        OrderLine(_svc(id).name.fr, _qty[id]!, _svc(id).price, code: id),
   ];
 
   void _next() {

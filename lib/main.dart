@@ -13,6 +13,7 @@ import 'screens/language_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'team/team_home.dart';
 import 'theme.dart';
+import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,13 +72,15 @@ class AmanaApp extends StatelessWidget {
 
   Widget _root() {
     if (!state.hasChosenLanguage) return const LanguageScreen();
-    return switch (state.role) {
-      Role.loading => const SplashScreen(),
-      Role.guest => const WelcomeScreen(),
-      Role.client => const HomeScreen(),
-      Role.team => const TeamHomeScreen(),
-      Role.direction => const AdminHomeScreen(),
-    };
+    return DoubleBackToExit(
+      child: switch (state.role) {
+        Role.loading => const SplashScreen(),
+        Role.guest => const WelcomeScreen(),
+        Role.client => const HomeScreen(),
+        Role.team => const TeamHomeScreen(),
+        Role.direction => const AdminHomeScreen(),
+      },
+    );
   }
 }
 

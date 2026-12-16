@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -324,5 +325,122 @@ class ProCleaningBanner extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+/// "60 05 79 78" pour l'affichage.
+String localPhone(String p) {
+  final d = p.replaceAll(RegExp(r'\D'), '');
+  final local = d.startsWith('235') && d.length > 8 ? d.substring(3) : d;
+  return [
+    for (var i = 0; i < local.length; i += 2)
+      local.substring(i, i + 2 > local.length ? local.length : i + 2),
+  ].join(' ');
+}
+
+/// Nos 3 numeros, chacun avec Appeler et WhatsApp (remarque 55).
+Future<void> showContacts(BuildContext context, [String text = '']) =>
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                pick(ctx, 'Nous contacter', 'اتصل بنا'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final p in companyPhones)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          localPhone(p),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton.filled(
+                        tooltip: pick(ctx, 'Appeler', 'اتصال'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.navy,
+                        ),
+                        onPressed: () => callPhone(ctx, p),
+                        icon: const Icon(Icons.phone),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        tooltip: 'WhatsApp',
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF25D366),
+                        ),
+                        onPressed: () => openWhatsApp(ctx, p, text),
+                        icon: const Icon(Icons.chat),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+/// Bouton retour sur l'ecran principal (remarque 64) : un appui affiche
+/// « Appuyez encore pour quitter », un second appui (2 s) ferme l'appli.
+/// Sur les autres pages, retour = page precedente (comportement normal).
+class DoubleBackToExit extends StatefulWidget {
+  final Widget child;
+  const DoubleBackToExit({super.key, required this.child});
+
+  @override
+  State<DoubleBackToExit> createState() => _DoubleBackToExitState();
+}
+
+class _DoubleBackToExitState extends State<DoubleBackToExit> {
+  DateTime? _last;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return;
+      final now = DateTime.now();
+      if (_last != null &&
+          now.difference(_last!) < const Duration(seconds: 2)) {
+        SystemNavigator.pop();
+        return;
+      }
+      _last = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              pick(
+                context,
+                'Appuyez encore sur retour pour quitter',
+                'اضغط مرة أخرى للخروج',
+              ),
+            ),
+          ),
+        );
+    },
+    child: widget.child,
   );
 }
