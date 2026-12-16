@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ratings.dart';
 import '../admin/admin_data.dart';
 import '../alarm_check.dart';
 import '../app_state.dart';
@@ -595,6 +596,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
             ),
           ],
         ),
+        TeamStars(team: team),
         sectionTitle(
           pick(context, 'Chiffre d\'affaires de l\'équipe', 'رقم أعمال الفريق'),
         ),
@@ -619,7 +621,8 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                 }
               }
               for (final e in eSnap.data ?? const <Doc>[]) {
-                if (_period.inPeriod(asDate(e.f('date')))) {
+                if (_period.inPeriod(asDate(e.f('date'))) &&
+                    e.f('statut') != 'rejete') {
                   expenses += (e.f('montant') as num?)?.toInt() ?? 0;
                 }
               }

@@ -118,6 +118,7 @@ Summary summarize({
     s.breaks += a.breaks;
   }
   for (final e in expenses) {
+    if (!expenseCounts(e)) continue;
     s.expenses += (e['montant'] as num?)?.toInt() ?? 0;
   }
   return s;
@@ -182,3 +183,8 @@ bool _hasHour(DateTime? d) => d != null && (d.hour != 0 || d.minute != 0);
       );
   }
 }
+
+/// Depense comptee dans les totaux : validee par la direction (les
+/// anciennes, sans statut, comptent aussi).
+bool expenseCounts(Map<String, dynamic> e) =>
+    !const ['a_valider', 'rejete'].contains(e['statut']);

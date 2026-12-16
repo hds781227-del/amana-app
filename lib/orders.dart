@@ -63,8 +63,9 @@ class OrderService {
     String action, {
     String? by,
     String? role,
+    String? id,
   }) {
-    b.set(ref.collection('journal').doc(), {
+    b.set(ref.collection('journal').doc(id), {
       'action': action,
       'par': by ?? '',
       'role': role ?? '',
@@ -152,7 +153,15 @@ class OrderService {
           : 'Commande créée',
       by: byDirection ? 'Direction' : '${client['nom']}',
       role: byDirection ? 'direction' : 'client',
+      // Le serveur verifie les prix des lignes sur cette entree (1.7.1).
+      id: byDirection ? null : 'creation',
     );
+    if (!byDirection) {
+      // Frein anti-rafale : 30 s entre deux commandes (regles 1.7.1).
+      b.set(_db.collection('clients').doc(uid), {
+        'derniereCommande': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
     return _await(b.commit()).then((s) => (s, numero));
   }
 
@@ -463,7 +472,10 @@ class OrderService {
     required String team,
     required String agent,
     String note = '',
+    bool byDirection = false,
   }) => expenses.add({
+    // Depense d'equipe : validee ensuite par la direction (1.7.1).
+    'statut': byDirection ? 'valide' : 'a_valider',
     'date': Timestamp.fromDate(date),
     'nature': kind,
     'montant': amount,
@@ -527,6 +539,9 @@ class OrderService {
     }
     final b = _db.batch();
     b.delete(_db.collection('prises').doc(ref.id));
+    b.delete(_db.collection('suivi').doc(ref.id));
+    b.delete(_db.collection('avis').doc(ref.id));
+    b.delete(_db.collection('notes').doc(ref.id));
     b.delete(ref);
     await b.commit();
   }

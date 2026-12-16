@@ -29,7 +29,12 @@ class _OtherServicesScreenState extends State<OtherServicesScreen> {
 
   List<OrderLine> get _lines => [
     for (final id in otherBuiltInIds)
-      if (_qty[id]! > 0) OrderLine(_svc(id).name.fr, _qty[id]!, _svc(id).price),
+      if (_qty[id]! > 0) OrderLine(
+          _svc(id).name.fr,
+          _qty[id]!,
+          _svc(id).price,
+          code: id,
+        ),
   ];
 
   void _next() {
@@ -162,7 +167,14 @@ class _OtherServicesScreenState extends State<OtherServicesScreen> {
                                 : CheckoutScreen(
                                     category: Category.autres,
                                     service: '${s['nom']}',
-                                    lines: [OrderLine('${s['nom']}', 1, price)],
+                                    lines: [
+                                      OrderLine(
+                                        '${s['nom']}',
+                                        1,
+                                        price,
+                                        code: 'svc_${d.id}',
+                                      ),
+                                    ],
                                     location: location,
                                   ),
                           ),

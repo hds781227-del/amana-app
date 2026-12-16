@@ -1,7 +1,10 @@
+import '../ratings.dart';
 import '../safe_field.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../catalog.dart';
 import '../alarm_check.dart';
 import '../app_state.dart';
 import '../connection.dart';
@@ -15,6 +18,17 @@ import 'admin_money.dart';
 import 'admin_orders.dart';
 import 'admin_settings.dart';
 import 'phone_order.dart';
+
+/// Recopie les prix officiels de l'appli dans catalogue/prix : le
+/// serveur refuse toute commande client dont un prix differe (1.7.1).
+Future<void> syncPriceCatalog() => FirebaseFirestore.instance
+    .doc('catalogue/prix')
+    .set({
+      'prix': priceCodes,
+      'm2': areaRates,
+      'majLe': FieldValue.serverTimestamp(),
+    })
+    .catchError((Object _) {});
 
 /// Espace direction : droits complets (verifies aussi dans les regles).
 class AdminHomeScreen extends StatefulWidget {
@@ -52,6 +66,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     (Icons.map, 'Où sont les équipes'),
     (Icons.location_city, 'Quartiers'),
     (Icons.design_services, 'Autres services'),
+    (Icons.star, 'Avis des clients'),
     (Icons.restart_alt, 'Données de test'),
   ];
 
@@ -59,6 +74,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   void initState() {
     super.initState();
     data.start();
+    syncPriceCatalog();
   }
 
   @override
@@ -84,6 +100,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     8 => const TeamMapView(),
     9 => const QuartiersView(),
     10 => const ServicesAdminView(),
+    11 => const ReviewsAdminView(),
     _ => ResetView(data: data),
   };
 

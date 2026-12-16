@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../background.dart';
+import '../live_trip.dart';
 import '../location.dart';
 import '../quartier_detect.dart';
 import '../quartiers.dart';
@@ -86,6 +87,7 @@ class PositionSender {
         'distanceQuartier': q?.distance?.round(),
         'agent': prefs.getString('agentNom'),
         'enLigne': true,
+        'simulee': p.mocked,
         'le': FieldValue.serverTimestamp(),
       });
       _lat = p.latitude;
@@ -110,12 +112,19 @@ class PositionSender {
 class TeamTracker {
   static Timer? _timer;
   static PositionSender? _sender;
+  static LiveTrip? _trip;
   static const every = Duration(minutes: 1);
 
   static void start(String team, String? Function() agent) {
     stop();
     final s = _sender = PositionSender(team)..start();
-    _askPermission().then((_) => s.send(force: true));
+    _askPermission().then((_) async {
+      await s.send(force: true);
+      // Suivi en direct : par le service permanent s'il tourne.
+      if (_sender == s && !await BackgroundWatch.running) {
+        _trip = LiveTrip(team)..start();
+      }
+    });
     _timer = Timer.periodic(every, (_) async {
       // Le service permanent envoie deja la position : pas de doublon.
       if (await BackgroundWatch.running) return;
@@ -143,5 +152,7 @@ class TeamTracker {
     _timer = null;
     _sender?.stop();
     _sender = null;
+    _trip?.stop();
+    _trip = null;
   }
 }

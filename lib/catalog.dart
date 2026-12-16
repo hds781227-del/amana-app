@@ -72,7 +72,7 @@ const sofaSizes = [
   SizeOption(
     'canape7',
     Label('Nettoyage salon 7 pièces', 'تنظيف صالون 7 قطع'),
-    null,
+    40000, // fixe par la direction le 16/12 (remarque 51)
   ),
 ];
 
@@ -321,13 +321,21 @@ class GpsService {
 /// Liste GPS et liste « caméra et diagnostic », comme demande le 12/12.
 /// AMANA SECURITE : installation de GPS. Camera et diagnostic sont
 /// proposes dans AUTRES SERVICES (decision du 12/12).
-const gpsTrackerIds = ['gpsAuto', 'gpsMoto', 'gpsCamion'];
+/// Ordre d'affichage voulu par la direction (16/12, remarque 54).
+const gpsTrackerIds = ['gpsMoto', 'gpsAuto', 'gpsCamion'];
+
+/// Le client a deja son GPS : installation et configuration (remarque 65),
+/// sur devis tant que la direction n'a pas fixe le prix.
+const gpsOwnInstall = Label(
+  'Vous avez déjà votre GPS ? Installation et configuration',
+  'لديك جهاز GPS؟ التركيب والإعداد',
+);
 const otherBuiltInIds = ['camera', 'diagnostic'];
 
 const gpsServices = [
   GpsService(
     'gpsAuto',
-    Label('GPS automobile simple', 'GPS بسيط للسيارة'),
+    Label('GPS automobile', 'GPS للسيارة'),
     100000,
     needsDataPlan: true,
   ),
@@ -369,19 +377,59 @@ const gpsMonthlyDataPlan = 2000;
 // ---------------------------------------------------- COMMANDE / CALCULS
 
 /// Ligne d'une commande.
+/// Lignes au plus par commande : le serveur verifie chaque prix et
+/// Firebase limite le calcul des regles (1.7.1).
+const maxOrderLines = 12;
+
 class OrderLine {
   final String label;
   final int quantity;
   final int unitPrice;
-  const OrderLine(this.label, this.quantity, this.unitPrice);
+
+  /// Code catalogue, verifie par le serveur (1.7.1) : voir [priceCodes],
+  /// [areaRates] ou `svc_<id>` (autres services de la direction).
+  final String code;
+
+  /// Surface (m²) pour les prix au m².
+  final double? m2;
+  const OrderLine(
+    this.label,
+    this.quantity,
+    this.unitPrice, {
+    this.code = '',
+    this.m2,
+  });
   int get total => quantity * unitPrice;
 
   Map<String, dynamic> toMap() => {
     'libelle': label,
     'quantite': quantity,
     'prixUnitaire': unitPrice,
+    'code': code,
+    if (m2 != null) 'm2': m2,
   };
 }
+
+/// Code catalogue d'une prestation auto pour une categorie de vehicule.
+String autoCode(String serviceId, int vehicle) => 'auto_${serviceId}_$vehicle';
+
+/// Tous les prix fixes du catalogue, par code. Les regles Firestore ont la
+/// meme table (un test verifie qu'elles sont identiques).
+Map<String, int> get priceCodes => {
+  for (final o in [...sofaSizes, ...mattressSizes])
+    if (o.price != null) o.id: o.price!,
+  diningService.id: diningService.price,
+  for (final s in gpsServices) s.id: s.price,
+  for (final s in autoServices)
+    for (var v = 0; v < vehicleCategories.length; v++)
+      autoCode(s.id, v): s.prices[v],
+};
+
+/// Prix au m² par code (tapis, moquettes, locaux).
+Map<String, int> get areaRates => {
+  for (final r in rugServices) r.id: r.pricePerM2,
+  'locaux': premisesPricePerM2,
+};
 
 /// Montants d'une commande.
 class Pricing {

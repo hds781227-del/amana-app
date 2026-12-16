@@ -35,7 +35,7 @@ const Map<String, Map<String, String>> _texts = {
     'checkout': 'Finaliser la commande',
     'date': 'Date et heure',
     'pickDate': 'Choisir une date',
-    'landmark': 'Repère (ex. portail bleu après la pharmacie)',
+    'landmark': 'Repère, obligatoire (ex. porte bleue après la pharmacie)',
     'payment': 'Paiement',
     'cash': 'Espèces',
     'airtel': 'Airtel Money',

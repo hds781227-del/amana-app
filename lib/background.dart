@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'alarm.dart';
 import 'client_watch.dart';
 import 'firebase_options.dart';
+import 'live_trip.dart';
 import 'team/team_tracker.dart';
 
 /// Service Android permanent (gratuit, decision du 14/12) : garde l'ecoute
@@ -125,6 +126,7 @@ void startWatchCallback() {
 class _WatchHandler extends TaskHandler {
   OrderAlarm? _alarm;
   PositionSender? _position;
+  LiveTrip? _trip;
   ClientWatch? _client;
   int _tick = 0;
 
@@ -176,6 +178,7 @@ class _WatchHandler extends TaskHandler {
       )..start(ownTimer: false);
       if (role == 'team' && (team ?? '').isNotEmpty) {
         _position = PositionSender(team!)..start();
+        _trip = LiveTrip(team)..start();
         await _position!.send(force: true);
       }
     } catch (_) {}
@@ -195,6 +198,7 @@ class _WatchHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _alarm?.stop();
     _position?.stop();
+    _trip?.stop();
     _client?.stop();
   }
 }

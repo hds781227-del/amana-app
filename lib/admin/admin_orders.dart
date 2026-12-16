@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'package:material_ui/material_ui.dart';
 
+import '../live_trip.dart';
 import '../finance.dart';
 import '../models.dart';
 import '../orders.dart';
@@ -427,6 +428,7 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               PriceAlert(o),
+              LiveTripCard(orderId: widget.doc.id, order: o),
               Row(
                 children: [
                   Expanded(
@@ -457,7 +459,11 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
                     padding: const EdgeInsets.all(10),
                     child: Text(
                       '⚠ Quartier déclaré : ${o['quartier']} · téléphone détecté à : ${o['quartierDetecte']}. '
-                      '${o['lieu'] == 'autre' ? 'Le client indique que la prestation a lieu à une autre adresse.' : 'Le client a confirmé être sur place.'}',
+                      '${switch (o['lieu']) {
+                        'autre' => 'Le client indique que la prestation a lieu à une autre adresse.',
+                        'ici' => 'Le client a confirmé être sur place.',
+                        _ => 'Sur place non confirmé par le client.',
+                      }}',
                     ),
                   ),
                 ),

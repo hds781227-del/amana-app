@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ratings.dart';
+import '../live_trip.dart';
 import '../app_state.dart';
 import '../finance.dart';
 import '../l10n.dart';
@@ -86,6 +88,8 @@ class ClientOrderScreen extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               ClientStatusBanner(o),
+              LiveTripCard(orderId: doc.id, order: o),
+              RateTeamCard(orderId: doc.id, order: o),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),

@@ -53,6 +53,12 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   Future<void> _signIn() async {
     final state = AppScope.read(context);
     final bad = tr(context, 'badLogin');
+    final pendingText = pick(
+      context,
+      'Compte enregistré. La direction doit maintenant le valider '
+          '(Équipes > Comptes reconnus), puis reconnectez-vous.',
+      'تم تسجيل الحساب. يجب على الإدارة الآن تأكيده، ثم أعد تسجيل الدخول.',
+    );
     final noRole = pick(
       context,
       "Ce compte n'est rattaché ni à la direction ni à une équipe.",
@@ -68,7 +74,9 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
         password: _password.text,
       );
       await state.refresh();
-      if (state.role != Role.team && state.role != Role.direction) {
+      if (state.role != Role.team &&
+          state.role != Role.direction &&
+          !state.teamPending) {
         await claimTeamInvitation(cred.user);
         await state.refresh();
       }
@@ -92,10 +100,11 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
       if (!mounted) return;
       Navigator.of(context).popUntil((r) => r.isFirst);
     } else {
+      final pending = state.teamPending;
       await FirebaseAuth.instance.signOut();
       setState(() {
         _busy = false;
-        _error = noRole;
+        _error = pending ? pendingText : noRole;
       });
     }
   }
@@ -211,6 +220,8 @@ Future<void> claimTeamInvitation(User? user) async {
     await db.doc('comptesEquipe/${user.uid}').set({
       'equipe': team,
       'email': email,
+      // La direction valide ce compte dans Equipes > Comptes reconnus.
+      'enAttente': true,
     });
   } catch (_) {}
 }

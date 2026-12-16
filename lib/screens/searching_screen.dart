@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ratings.dart';
+import '../live_trip.dart';
 import '../finance.dart';
 import '../l10n.dart';
 import '../map_view.dart';
@@ -145,6 +147,51 @@ class SearchingScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               if (waiting) ...[
+                // Remarque 58 : confirmation claire de l'envoi.
+                if (!queued && snap.data?.metadata.hasPendingWrites == false)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5E9),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF2E7D4F)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.check_circle,
+                          color: Color(0xFF2E7D4F),
+                          size: 34,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            o?['surDevis'] == true
+                                ? pick(
+                                    context,
+                                    'Demande envoyée !',
+                                    'تم إرسال الطلب!',
+                                  )
+                                : pick(
+                                    context,
+                                    'Commande envoyée !',
+                                    'تم إرسال الطلب!',
+                                  ),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2E7D4F),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 SearchingRipple(
                   position: o?['position'] as Map<String, dynamic>?,
                 ),
@@ -200,6 +247,8 @@ class SearchingScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ClientStatusBanner(o),
+                LiveTripCard(orderId: orderId, order: o),
+                RateTeamCard(orderId: orderId, order: o),
               ],
               const SizedBox(height: 16),
               Row(

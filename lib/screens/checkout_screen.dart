@@ -77,6 +77,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final c = _client;
     _quartierId = c['quartierId'] as String?;
     _quartier = '${c['quartier'] ?? ''}';
+    // Affine la position en silence pendant que le client remplit.
+    if (_phone == null) SilentFix.start(ask: false);
   }
 
   @override
@@ -87,19 +89,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
+  void _say(String fr, String ar) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(pick(context, fr, ar))));
+  }
+
   Future<void> _confirm() async {
     if (!_form.currentState!.validate()) return;
-    if (_phone == null && _place == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            pick(
-              context,
-              'Dites-nous si vous êtes sur le lieu de la prestation.',
-              'أخبرنا هل أنت في مكان الخدمة.',
-            ),
-          ),
-        ),
+    if (widget.lines.length > maxOrderLines) {
+      _say(
+        'Pas plus de $maxOrderLines prestations par commande : '
+            'faites une deuxième commande pour le reste.',
+        'لا أكثر من $maxOrderLines خدمة في الطلب الواحد: '
+            'قدّم طلبًا ثانيًا للباقي.',
       );
       return;
     }
@@ -113,14 +116,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final error = tr(context, 'sendError');
     final langue = Localizations.localeOf(context).languageCode;
     setState(() => _sending = true);
-    // Position prise sur place seulement (1.7.0) : rien si c'est ailleurs.
-    final where = _phone == null && _place == 'ici' ? _here : null;
+    // Position du telephone (remarque 57) : celle prise sur place, sinon
+    // celle affinee en silence ; rien si le client dit que c'est ailleurs.
+    final where = _phone != null || _place == 'autre'
+        ? null
+        : (_place == 'ici' ? _here : null) ?? SilentFix.fresh;
     try {
       final (status, numero) = await OrderService.create(
         client: _client,
         byDirection: _phone != null,
         detectedQuartier: null,
-        place: _place ?? (_phone != null ? 'telephone' : 'autre'),
+        place: _place ?? (_phone != null ? 'telephone' : 'inconnu'),
         clientPosition: where,
         category: widget.category,
         service: widget.service,
@@ -159,8 +165,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on FirebaseException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$error (${e.code})')));
+      if (e.code == 'permission-denied' && _phone == null) {
+        // Refus du serveur : deux commandes trop rapprochees, ou prix
+        // differents de ceux de la direction (appli pas a jour).
+        _say(
+          'Commande refusée. Patientez 30 secondes puis réessayez. '
+              'Si cela continue, mettez l\'application à jour.',
+          'رُفض الطلب. انتظر 30 ثانية ثم أعد المحاولة. '
+              'إذا استمر ذلك، حدّث التطبيق.',
+        );
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error (${e.code})')));
     }
   }
 
@@ -323,14 +341,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               controller: _address,
               maxLines: 2,
               minLines: 1,
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? tr(context, 'required')
-                  : null,
+              maxLength: 300,
               decoration: InputDecoration(
                 labelText: pick(
                   context,
-                  'Adresse d\'intervention',
-                  'عنوان التدخل',
+                  'Adresse d\'intervention (facultatif)',
+                  'عنوان التدخل (اختياري)',
                 ),
                 hintText: pick(
                   context,
@@ -342,15 +358,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _landmark,
-              decoration: InputDecoration(labelText: tr(context, 'landmark')),
+              maxLength: 300,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? tr(context, 'required')
+                  : null,
+              decoration: InputDecoration(
+                labelText: tr(context, 'landmark')),
             ),
             if (_phone == null) ...[
               const SizedBox(height: 16),
               Text(
                 pick(
                   context,
-                  'Êtes-vous en ce moment sur le lieu de la prestation ?',
-                  'هل أنت الآن في مكان الخدمة؟',
+                  'Êtes-vous en ce moment sur le lieu de la prestation ? (facultatif)',
+                  'هل أنت الآن في مكان الخدمة؟ (اختياري)',
                 ),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,

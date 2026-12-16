@@ -53,15 +53,22 @@ class _NadifScreenState extends State<NadifScreen> {
   List<OrderLine> get _lines => [
     for (final o in [...sofaSizes, ...mattressSizes])
       if (o.price != null && (_qty[o.id] ?? 0) > 0)
-        OrderLine(o.name.fr, _qty[o.id]!, o.price!),
+        OrderLine(o.name.fr, _qty[o.id]!, o.price!, code: o.id),
     if (_dining > 0)
-      OrderLine(diningService.name.fr, _dining, diningService.price),
+      OrderLine(
+        diningService.name.fr,
+        _dining,
+        diningService.price,
+        code: diningService.id,
+      ),
     for (final r in _rugs)
       if (r.area > 0)
         OrderLine(
           '${r.type.name.fr} (${r.length.text.trim()} m × ${r.width.text.trim()} m = ${r.area} m²)',
           1,
           r.price,
+          code: r.type.id,
+          m2: r.area,
         ),
   ];
 

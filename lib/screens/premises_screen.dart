@@ -51,6 +51,8 @@ class _PremisesScreenState extends State<PremisesScreen> {
           'Nettoyage ${r.type.name.fr.toLowerCase()} (${r.length.text.trim()} m × ${r.width.text.trim()} m = ${r.area} m²)',
           1,
           r.price,
+          code: 'locaux',
+          m2: r.area,
         ),
   ];
 

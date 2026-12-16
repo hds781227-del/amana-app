@@ -22,10 +22,11 @@ const insideQuartierMeters = 600.0;
 /// Texte du quartier pour la direction : « à Moursal », « près de Moursal
 /// (1,1 km) » ou null.
 String? quartierText(String? nom, num? distance) {
-  if (nom == null || nom.isEmpty) return null;
-  if (distance == null || distance <= insideQuartierMeters) return 'à $nom';
-  final km = (distance / 1000).toStringAsFixed(1).replaceAll('.', ',');
-  return 'près de $nom ($km km)';
+  // Remarque 61 : le quartier seulement s'il est sur ; sinon l'appli
+  // affiche les coordonnees exactes (anciennes positions sans distance
+  // comprises).
+  if (nom == null || nom.isEmpty || distance == null) return null;
+  return distance <= insideQuartierMeters ? 'à $nom' : null;
 }
 
 /// Nom simplifie pour comparer : minuscules, sans accents ni tirets.

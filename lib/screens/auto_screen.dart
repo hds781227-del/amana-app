@@ -28,6 +28,7 @@ class _AutoScreenState extends State<AutoScreen> {
         '${autoServices[i].name.fr} (${vehicleCategories[_vehicle].fr})',
         1,
         autoServices[i].prices[_vehicle],
+        code: autoCode(autoServices[i].id, _vehicle),
       ),
   ];
 

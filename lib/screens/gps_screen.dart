@@ -7,6 +7,7 @@ import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'checkout_screen.dart';
+import 'quote_screen.dart';
 import 'total_bar.dart';
 
 /// Texte du forfait data mensuel, affiche avant et pendant la commande.
@@ -65,7 +66,12 @@ class _GpsScreenState extends State<GpsScreen> {
   List<OrderLine> get _lines => [
     for (var i = 0; i < gpsServices.length; i++)
       if (_qty[i] > 0)
-        OrderLine(gpsServices[i].name.fr, _qty[i], gpsServices[i].price),
+        OrderLine(
+          gpsServices[i].name.fr,
+          _qty[i],
+          gpsServices[i].price,
+          code: gpsServices[i].id,
+        ),
   ];
 
   @override
@@ -114,60 +120,15 @@ class _GpsScreenState extends State<GpsScreen> {
     );
   }
 
-  Future<void> _choose(List<String> ids, String title) async {
-    final i = await showModalBottomSheet<int>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
-                ),
-              ),
-            ),
-            for (var i = 0; i < gpsServices.length; i++)
-              if (ids.contains(gpsServices[i].id))
-                ListTile(
-                  leading: ServiceIcon.of(gpsServices[i].id, size: 36),
-                  title: Text(L(context, gpsServices[i].name)),
-                  subtitle: gpsServices[i].needsDataPlan
-                      ? Text(
-                          pick(
-                            context,
-                            '+ forfait data ${formatPrice(gpsMonthlyDataPlan)}/mois payé par le client',
-                            '+ باقة ${formatPrice(gpsMonthlyDataPlan)} شهريًا يدفعها العميل',
-                          ),
-                        )
-                      : null,
-                  trailing: Text(
-                    formatPrice(gpsServices[i].price),
-                    style: priceStyleSmall,
-                  ),
-                  onTap: () => Navigator.pop(c, i),
-                ),
-          ],
-        ),
-      ),
-    );
-    if (i != null) setState(() => _qty[i] = _qty[i] == 0 ? 1 : _qty[i]);
-  }
-
-  Widget _addButton(String label, List<String> ids, String title) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: OutlinedButton.icon(
-      onPressed: () => _choose(ids, title),
-      icon: const Icon(Icons.add),
-      label: Text(label),
-    ),
-  );
-
   Widget _itemCard(int i) => Card(
     margin: const EdgeInsets.only(bottom: 8),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(
+        color: _qty[i] > 0 ? AppColors.orange : Colors.transparent,
+        width: 2,
+      ),
+    ),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
       child: Row(
@@ -202,10 +163,8 @@ class _GpsScreenState extends State<GpsScreen> {
             ),
           ),
           IconButton(
-            icon: Icon(
-              _qty[i] == 1 ? Icons.delete_outline : Icons.remove_circle_outline,
-            ),
-            onPressed: () => setState(() => _qty[i]--),
+            icon: const Icon(Icons.remove_circle_outline),
+            onPressed: _qty[i] == 0 ? null : () => setState(() => _qty[i]--),
           ),
           Text(
             '${_qty[i]}',
@@ -232,14 +191,50 @@ class _GpsScreenState extends State<GpsScreen> {
         children: [
           const DataPlanNote(),
           const SizedBox(height: 10),
-          sectionTitle(pick(context, 'Installation de GPS', 'تركيب GPS')),
-          for (var i = 0; i < gpsServices.length; i++)
-            if (_qty[i] > 0 && gpsTrackerIds.contains(gpsServices[i].id))
-              _itemCard(i),
-          _addButton(
-            pick(context, 'Choisir un GPS', 'اختيار GPS'),
-            gpsTrackerIds,
-            pick(context, 'Type de GPS', 'نوع GPS'),
+          sectionTitle(
+            pick(
+              context,
+              'Installation et configuration de GPS',
+              'تركيب وإعداد GPS',
+            ),
+          ),
+          // Les 3 GPS visibles d'un coup, dans l'ordre de la direction (54).
+          for (final id in gpsTrackerIds)
+            _itemCard(gpsServices.indexWhere((s) => s.id == id)),
+          Card(
+            color: const Color(0xFFEFF4FA),
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(12),
+              leading: const Icon(
+                Icons.build_circle,
+                color: AppColors.navy,
+                size: 40,
+              ),
+              title: Text(
+                L(context, gpsOwnInstall),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+              subtitle: Text(
+                pick(
+                  context,
+                  'Apportez votre GPS, nous l\'installons et le configurons. Prix sur devis.',
+                  'أحضر جهازك وسنقوم بتركيبه وإعداده. السعر حسب العرض.',
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => QuoteScreen.generic(
+                    category: Category.gps,
+                    service: 'Installation et configuration de votre GPS',
+                    location: widget.location,
+                  ),
+                ),
+              ),
+            ),
           ),
           if (_qty[_truckIndex] > 0) ...[
             sectionTitle(

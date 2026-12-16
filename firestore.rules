@@ -18,8 +18,12 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // Compte equipe valide : un compte qui s'est inscrit seul attend la
+    // validation de la direction (enAttente, audit 16/12).
     function isTeamAccount() {
-      return signedIn() && exists(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid));
+      return signedIn()
+        && exists(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid))
+        && get(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid)).data.get('enAttente', false) == false;
     }
     function myTeam() {
       return get(/databases/$(database)/documents/comptesEquipe/$(request.auth.uid)).data.equipe;
@@ -37,7 +41,13 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && uid() == clientId);
       allow create, update: if signedIn() && uid() == clientId
         && request.resource.data.keys().hasOnly(
-             ['nom', 'telephone', 'quartier', 'quartierId', 'ville', 'creeLe', 'majLe'])
+             ['nom', 'telephone', 'quartier', 'quartierId', 'ville', 'creeLe', 'majLe',
+              'derniereCommande'])
+        // Frein anti-rafale : seule la commande en cours d'envoi l'ecrit.
+        && (!('derniereCommande' in request.resource.data)
+            || request.resource.data.derniereCommande == request.time
+            || (resource != null && request.resource.data.derniereCommande
+                  == resource.data.get('derniereCommande', null)))
         && shortText(request.resource.data.nom, 100)
         && request.resource.data.nom.size() >= 3
         && shortText(request.resource.data.telephone, 30)
@@ -61,6 +71,58 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // ---------------------------------------------------------- Catalogue
+    // Prix officiels (FCFA) dans catalogue/prix : {prix: {code: FCFA},
+    // m2: {code: FCFA/m2}}, recopies de lib/catalog.dart par l'espace
+    // direction a chaque ouverture. Le serveur refuse toute ligne dont le
+    // prix ne correspond pas (audit 16/12).
+    match /catalogue/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Lignes de commande (12 au plus), verifiees avec le catalogue :
+    // prix du code, tarif au m2, ou service ajoute par la direction
+    // (svc_<id>). Une ligne fausse vaut -1 milliard : la somme ne peut
+    // alors plus egaler le sous-total. Ecrit au plus court : Firestore
+    // n'evalue que 1000 expressions par document.
+    function lineValue(l, prices, rates) {
+      let q = l.quantite;
+      let pu = l.prixUnitaire;
+      return (q is int && q > 0 && q <= 50
+              && (prices.get(l.code, 'x') == pu
+                  || otherLineOk(l, rates.get(l.code, 'x'))))
+        ? q * pu : -1000000000;
+    }
+    function otherLineOk(l, rate) {
+      return rate != 'x'
+        ? (l.quantite == 1 && l.m2 is number && l.m2 > 0 && l.m2 <= 100000
+           && l.prixUnitaire == math.round(l.m2 * rate))
+        : (l.code.matches('svc_[A-Za-z0-9]+')
+           && get(/databases/$(database)/documents/services/$(l.code.split('_')[1])).data.prix
+                == l.prixUnitaire);
+    }
+    function lv(ls, i, p, r) {
+      return i < ls.size() ? lineValue(ls[i], p, r) : 0;
+    }
+    // Appele par la regle du journal « creation » (budget separe).
+    function orderLinesOk(ls, sousTotal) {
+      return ls is list && ls.size() <= 12 && sousTotal == linesTotal(ls);
+    }
+    function linesTotal(ls) {
+      let cat = get(/databases/$(database)/documents/catalogue/prix).data;
+      let p = cat.prix;
+      let r = cat.m2;
+      return lv(ls, 0, p, r) + lv(ls, 1, p, r) + lv(ls, 2, p, r)
+        + lv(ls, 3, p, r) + lv(ls, 4, p, r) + lv(ls, 5, p, r)
+        + lv(ls, 6, p, r) + lv(ls, 7, p, r) + lv(ls, 8, p, r)
+        + lv(ls, 9, p, r) + lv(ls, 10, p, r) + lv(ls, 11, p, r);
+    }
+    // Reduction auto detailing (bareme du 12/12) : 3 = 6 %, 4 = 10 %, 5+ = 15 %.
+    function autoDiscountPct(n) {
+      return n >= 5 ? 15 : (n == 4 ? 10 : (n == 3 ? 6 : 0));
+    }
+
     // ---------------------------------------------------------- Commandes
     function validNewOrder(d, id) {
       return d.numero == id
@@ -77,15 +139,32 @@ service cloud.firestore {
         && shortText(d.nom, 100)
         && shortText(d.telephone, 30)
         && shortText(d.quartier, 100)
-        && d.lignes is list && d.lignes.size() <= 40
+        && d.keys().hasOnly(['numero', 'clientId', 'nom', 'telephone', 'ville',
+             'quartier', 'quartierId', 'adresse', 'repere', 'position',
+             'positionTelephone', 'quartierDetecte', 'lieu', 'source', 'categorie',
+             'service', 'lignes', 'sousTotal', 'reductionPct', 'reduction', 'total',
+             'surDevis', 'montantDevis', 'details', 'dateIntervention',
+             'jourSouhaite', 'heurePassage', 'paiementMode', 'montantPaye',
+             'statutPaiement', 'statut', 'equipe', 'agentNom', 'agentsIntervenants',
+             'observations', 'langue', 'creeLe', 'majLe'])
+        && d.get('source', 'appli') == 'appli'
+        && shortText(d['service'], 200)
+        && (d.get('adresse', '') == null || shortText(d.get('adresse', ''), 300))
+        && (d.get('repere', '') == null || shortText(d.get('repere', ''), 300))
+        && (d.get('observations', '') == null || shortText(d.get('observations', ''), 500))
+        && (d.get('details', {}) == null || (d.get('details', {}) is map && d.get('details', {}).size() <= 20))
         && d.surDevis is bool
         && (d.surDevis || d.lignes.size() > 0)
+        // Prix verifies ligne par ligne avec le catalogue (audit 16/12).
+        && d.lignes is list && d.lignes.size() <= 12
+        // Prix ligne par ligne : verifies par la regle du journal
+        // « creation » ecrit dans le meme envoi (limite de 1000 expressions).
+        && existsAfter(/databases/$(database)/documents/commandes/$(id)/journal/creation)
         && d.sousTotal is int && d.sousTotal >= 0
-        && d.reduction is int && d.reduction >= 0
+        && d.reductionPct == (d.categorie == 'auto' ? autoDiscountPct(d.lignes.size()) : 0)
+        && d.reduction is int
+        && d.reduction == (d.reductionPct == 0 ? 0 : math.round(d.sousTotal * d.reductionPct / 100))
         && d.total is int && d.total == d.sousTotal - d.reduction
-        // Reduction multi-prestations : auto detailing uniquement.
-        && (d.reductionPct == 0
-            || (d.categorie == 'auto' && d.reductionPct in [6, 10, 15]))
         && d.paiementMode in ['especes', 'airtel', 'moov', 'autre']
         && (d.position == null
             || (d.position.lat is number && d.position.lng is number))
@@ -113,6 +192,13 @@ service cloud.firestore {
              'termineeLe', 'agentsIntervenants', 'observations', 'heurePassage'])
         && validArrivalTime()
         && teamTransition(resource.data.statut, request.resource.data.statut)
+        // Dates posees par le serveur (pas d'antidatage des missions).
+        && (!changed().hasAny(['termineeLe']) || request.resource.data.termineeLe == request.time)
+        && (!changed().hasAny(['accepteeLe']) || request.resource.data.accepteeLe == request.time)
+        && (!changed().hasAny(['observations']) || shortText(request.resource.data.observations, 1000))
+        && (!changed().hasAny(['agentsIntervenants'])
+            || (request.resource.data.agentsIntervenants is list
+                && request.resource.data.agentsIntervenants.size() <= 10))
         // Le nom de l'agent n'est pose qu'a l'acceptation.
         && (!changed().hasAny(['agentNom'])
             || (resource.data.statut == 'affectee'
@@ -168,8 +254,16 @@ service cloud.firestore {
              in ['acceptee', 'en_route', 'arrivee', 'en_cours']);
     }
 
+    // Frein anti-rafale (audit 16/12) : 30 s au moins entre deux commandes
+    // d'un meme client ; la commande note l'heure dans clients/{uid}.
+    function orderThrottle() {
+      return getAfter(/databases/$(database)/documents/clients/$(uid())).data.get('derniereCommande', null) == request.time
+        && get(/databases/$(database)/documents/clients/$(uid())).data.get('derniereCommande', timestamp.value(0)) < request.time - duration.value(30, 's');
+    }
+
     match /commandes/{id} {
-      allow create: if (isClient() && validNewOrder(request.resource.data, id))
+      allow create: if (isClient() && validNewOrder(request.resource.data, id)
+            && orderThrottle())
         || isAdmin();
       allow read: if canSeeOrder(resource.data);
       allow update: if isAdmin() || teamUpdate() || teamClaim(id);
@@ -181,7 +275,20 @@ service cloud.firestore {
         allow read: if canSeeOrder(get(/databases/$(database)/documents/commandes/$(id)).data);
         allow create: if signedIn()
           && request.resource.data.uid == uid()
-          && canSeeOrder(getAfter(/databases/$(database)/documents/commandes/$(id)).data);
+          && canSeeOrder(getAfter(/databases/$(database)/documents/commandes/$(id)).data)
+          && request.resource.data.keys().hasOnly(['action', 'par', 'role', 'uid', 'le'])
+          && shortText(request.resource.data.action, 300)
+          && shortText(request.resource.data.par, 100)
+          && request.resource.data.le == request.time
+          // Le role est celui du compte : pas de faux « Direction ».
+          && (isAdmin()
+              || (isTeamAccount() && request.resource.data.role == 'equipe')
+              || (request.resource.data.role == 'client'
+                  && e == 'creation'
+                  && !exists(/databases/$(database)/documents/commandes/$(id))
+                  && request.resource.data.action in ['Commande créée', 'Demande de devis créée']
+                  && orderLinesOk(getAfter(/databases/$(database)/documents/commandes/$(id)).data.lignes,
+                       getAfter(/databases/$(database)/documents/commandes/$(id)).data.sousTotal)));
         allow update: if false;
         allow delete: if isAdmin();
       }
@@ -224,7 +331,9 @@ service cloud.firestore {
             && request.resource.data.equipe == myTeam()
             && request.resource.data.uid == uid()
             && request.resource.data.montant is int
-            && request.resource.data.montant > 0);
+            && request.resource.data.montant > 0
+            // Validee ensuite par la direction (audit 16/12).
+            && request.resource.data.statut == 'a_valider');
       allow read: if isAdmin()
         || (isTeamAccount() && resource.data.equipe == myTeam());
       allow update, delete: if isAdmin();
@@ -249,7 +358,7 @@ service cloud.firestore {
     // ------------------------------------------- Version des regles
     // L'appli lit reglesVersion/<sa version> : refuse = regles pas publiees.
     match /reglesVersion/{v} {
-      allow read: if v == '1.7.0';
+      allow read: if v == '1.7.1';
       allow write: if false;
     }
 
@@ -275,10 +384,68 @@ service cloud.firestore {
       allow create, update: if isTeamAccount() && myTeam() == team
         && request.resource.data.keys().hasOnly(
              ['lat', 'lng', 'precision', 'exacte', 'quartier', 'distanceQuartier',
-              'agent', 'enLigne', 'le'])
+              'agent', 'enLigne', 'simulee', 'le'])
         && request.resource.data.le == request.time
         && (!('lat' in request.resource.data) || request.resource.data.lat is number)
         && (!('lng' in request.resource.data) || request.resource.data.lng is number);
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------- Notes des clients (56)
+    // Une note par commande terminee, par son client. avis/ garde le
+    // commentaire (direction) ; notes/ les etoiles seules (equipe).
+    function noteOk(id, d) {
+      let o = get(/databases/$(database)/documents/commandes/$(id)).data;
+      return signedIn()
+        && o.clientId == uid()
+        && o.statut == 'terminee'
+        && d.equipe == o.equipe
+        && d.note is int && d.note >= 1 && d.note <= 5
+        && d.le == request.time;
+    }
+    match /avis/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource == null || resource.data.clientId == uid()));
+      allow create: if noteOk(id, request.resource.data)
+        && request.resource.data.keys().hasOnly(
+             ['note', 'commentaire', 'revenir', 'equipe', 'clientId', 'le'])
+        && request.resource.data.clientId == uid()
+        && shortText(request.resource.data.commentaire, 500)
+        && request.resource.data.revenir is bool
+        && getAfter(/databases/$(database)/documents/notes/$(id)).data.note
+             == request.resource.data.note;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    match /notes/{id} {
+      allow read: if isAdmin()
+        || (isTeamAccount() && resource.data.equipe == myTeam());
+      allow create: if noteOk(id, request.resource.data)
+        && request.resource.data.keys().hasOnly(['note', 'equipe', 'le'])
+        && existsAfter(/databases/$(database)/documents/avis/$(id));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------- Suivi en direct (59)
+    // Position de l'equipe pendant le trajet : ecrite par l'equipe de la
+    // commande, lue par son client, l'equipe et la direction.
+    match /suivi/{id} {
+      function trajet() {
+        return get(/databases/$(database)/documents/commandes/$(id)).data;
+      }
+      allow read: if isAdmin()
+        || (signedIn() && trajet().clientId == uid())
+        || (isTeamAccount() && trajet().equipe == myTeam());
+      allow create, update: if isTeamAccount()
+        && trajet().equipe == myTeam()
+        && trajet().statut in ['acceptee', 'en_route', 'arrivee']
+        && request.resource.data.keys().hasOnly(
+             ['lat', 'lng', 'precision', 'vitesse', 'equipe', 'le'])
+        && request.resource.data.equipe == myTeam()
+        && request.resource.data.lat is number
+        && request.resource.data.lng is number
+        && request.resource.data.le == request.time;
       allow delete: if isAdmin();
     }
 
@@ -308,7 +475,8 @@ service cloud.firestore {
       allow write: if isAdmin();
       allow create: if signedIn() && uid() == accountId
         && request.auth.token.email != null
-        && request.resource.data.keys().hasOnly(['equipe', 'email'])
+        && request.resource.data.keys().hasOnly(['equipe', 'email', 'enAttente'])
+        && request.resource.data.enAttente == true
         && request.resource.data.email == request.auth.token.email.lower()
         && request.resource.data.equipe == get(/databases/$(database)/documents/invitationsEquipe/$(request.auth.token.email.lower())).data.equipe;
     }

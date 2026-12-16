@@ -150,7 +150,10 @@ class _ExpensesViewState extends State<ExpensesView> {
     ];
     final byKind = <String, int>{};
     var total = 0;
+    var pendingCount = 0;
     for (final e in list) {
+      if (e.f('statut') == 'a_valider') pendingCount++;
+      if (!expenseCounts(e.data())) continue;
       final v = (e.f('montant') as num?)?.toInt() ?? 0;
       total += v;
       byKind['${e.f('nature')}'] = (byKind['${e.f('nature')}'] ?? 0) + v;
@@ -168,6 +171,7 @@ class _ExpensesViewState extends State<ExpensesView> {
             team: f.team ?? '',
             agent: 'Direction',
             note: e.note,
+            byDirection: true,
           );
         },
         icon: const Icon(Icons.add),
@@ -181,7 +185,13 @@ class _ExpensesViewState extends State<ExpensesView> {
             showCategory: false,
             onChanged: () => setState(() {}),
           ),
-          StatTile('Total dépenses', money(total)),
+          StatTile('Total dépenses validées', money(total)),
+          if (pendingCount > 0)
+            StatTile(
+              'Dépenses d\'équipe à valider',
+              '$pendingCount',
+              color: AppColors.orange,
+            ),
           for (final e in byKind.entries)
             ListTile(
               dense: true,
@@ -201,17 +211,43 @@ class _ExpensesViewState extends State<ExpensesView> {
                   '${formatDay(context, e.f('date'))} · '
                   '${e.f('agentNom') ?? ''}${'${e.f('equipe') ?? ''}'.isEmpty ? '' : ' (équipe ${e.f('equipe')})'}'
                   '${e.f('commandeId') == null ? '' : ' · ${e.f('commandeId')}'}'
-                  '${'${e.f('observation') ?? ''}'.isEmpty ? '' : '\n${e.f('observation')}'}',
+                  '${'${e.f('observation') ?? ''}'.isEmpty ? '' : '\n${e.f('observation')}'}'
+                  '${switch (e.f('statut')) {
+                    'a_valider' => '\nÀ valider',
+                    'rejete' => '\nRefusée',
+                    _ => '',
+                  }}',
                 ),
-                trailing: IconButton(
-                  tooltip: 'Supprimer',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    if (await confirmDelete(context, 'cette dépense')) {
-                      await e.reference.delete();
-                    }
-                  },
-                ),
+                trailing: e.f('statut') == 'a_valider'
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Refuser',
+                            icon: const Icon(Icons.close, color: Colors.red),
+                            onPressed: () =>
+                                e.reference.update({'statut': 'rejete'}),
+                          ),
+                          IconButton(
+                            tooltip: 'Valider',
+                            icon: const Icon(
+                              Icons.check,
+                              color: Color(0xFF2E7D4F),
+                            ),
+                            onPressed: () =>
+                                e.reference.update({'statut': 'valide'}),
+                          ),
+                        ],
+                      )
+                    : IconButton(
+                        tooltip: 'Supprimer',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          if (await confirmDelete(context, 'cette dépense')) {
+                            await e.reference.delete();
+                          }
+                        },
+                      ),
               ),
             ),
           const SizedBox(height: 80),

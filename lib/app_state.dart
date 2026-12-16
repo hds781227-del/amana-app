@@ -17,6 +17,9 @@ class AppState extends ChangeNotifier {
   /// Lettre de l'equipe (A, B, C, D) pour un compte equipe.
   String? team;
 
+  /// Compte equipe inscrit seul, pas encore valide par la direction.
+  bool teamPending = false;
+
   /// Fiche du client connecte (clients/{uid}).
   Map<String, dynamic>? client;
 
@@ -48,6 +51,7 @@ class AppState extends ChangeNotifier {
   Future<void> _resolveRole(User? user) async {
     team = null;
     client = null;
+    teamPending = false;
     if (user == null) {
       role = Role.guest;
       notifyListeners();
@@ -59,7 +63,11 @@ class AppState extends ChangeNotifier {
         role = Role.direction;
       } else {
         final t = await db.doc('comptesEquipe/${user.uid}').get();
-        if (t.exists) {
+        if (t.exists && t.data()?['enAttente'] == true) {
+          // Valide par la direction avant tout acces (audit 16/12).
+          teamPending = true;
+          role = Role.guest;
+        } else if (t.exists) {
           role = Role.team;
           team = t.data()?['equipe'] as String?;
         } else {

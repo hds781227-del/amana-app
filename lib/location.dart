@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:geolocator/geolocator.dart';
@@ -9,7 +10,15 @@ class ClientLocation {
 
   /// Precision en metres (rayon), si connue.
   final double? accuracy;
-  const ClientLocation(this.latitude, this.longitude, [this.accuracy]);
+
+  /// Position venant d'une appli de fausse position (option developpeur).
+  final bool mocked;
+  const ClientLocation(
+    this.latitude,
+    this.longitude, [
+    this.accuracy,
+    this.mocked = false,
+  ]);
 
   /// Lien a ouvrir par l'agent pour avoir l'itineraire.
   String get mapsUrl =>
@@ -51,7 +60,12 @@ Future<ClientLocation?> detectLocation({bool ask = true}) async {
     }
   }
   if (best == null) return null;
-  return ClientLocation(best.latitude, best.longitude, best.accuracy);
+  return ClientLocation(
+    best.latitude,
+    best.longitude,
+    best.accuracy,
+    best.isMocked,
+  );
 }
 
 /// Etat de la recherche de position precise (1.7.0, remarque 41).
@@ -106,9 +120,55 @@ Stream<ClientLocation> preciseLocation({
     if (start.difference(p.timestamp).inSeconds > 10) continue; // cache
     if (best == null || p.accuracy < best.accuracy) {
       best = p;
-      yield ClientLocation(p.latitude, p.longitude, p.accuracy);
+      yield ClientLocation(p.latitude, p.longitude, p.accuracy, p.isMocked);
     }
     if (p.accuracy <= target) break;
     if (DateTime.now().difference(start) > max) break;
   }
+}
+
+/// Position prise en silence des l'ouverture de l'appli (remarque 57) :
+/// le telephone l'affine pendant que le client choisit, rien n'est
+/// affiche. Elle part avec la commande, sauf si le client dit que la
+/// prestation est ailleurs.
+class SilentFix {
+  static ClientLocation? _best;
+  static DateTime? _at;
+  static StreamSubscription<ClientLocation>? _sub;
+
+  /// Lance (ou relance) la recherche ; [ask] : demander l'autorisation.
+  static Future<void> start({bool ask = true}) async {
+    if (_sub != null) return;
+    final problem = await positionProblem(ask: ask);
+    if (problem == PositionProblem.denied ||
+        problem == PositionProblem.serviceOff) {
+      return;
+    }
+    if (_sub != null) return;
+    var first = true;
+    _sub =
+        preciseLocation(
+          max: const Duration(seconds: 90),
+          target: 5,
+        ).listen(
+          (p) {
+            // Nouvelle recherche : la position la plus recente compte.
+            if (first || _best == null || p.accuracy == null ||
+                (_best!.accuracy ?? 9999) >= p.accuracy!) {
+              _best = p;
+              _at = DateTime.now();
+            }
+            first = false;
+          },
+          onDone: () => _sub = null,
+          onError: (_) => _sub = null,
+          cancelOnError: true,
+        );
+  }
+
+  /// Meilleure position des 10 dernieres minutes, sinon rien.
+  static ClientLocation? get fresh =>
+      _at != null && DateTime.now().difference(_at!).inMinutes < 10
+      ? _best
+      : null;
 }

@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('quartier sur : « à X » pres du point, « près de X » plus loin', () {
     expect(quartierText('Moursal', 250), 'à Moursal');
-    expect(quartierText('Moursal', null), 'à Moursal');
-    expect(quartierText('Moursal', 1100), 'près de Moursal (1,1 km)');
+    expect(quartierText('Moursal', null), isNull);
+    expect(quartierText('Moursal', 1100), isNull);
     expect(quartierText(null, 100), isNull);
   });
 

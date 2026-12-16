@@ -302,13 +302,33 @@ class TeamsView extends StatelessWidget {
             children: [
               for (final d in snap.data?.docs ?? const [])
                 ListTile(
-                  title: Text('Équipe ${d.f('equipe')}'),
+                  title: Text(
+                    'Équipe ${d.f('equipe')}'
+                    '${d.f('enAttente') == true ? ' · EN ATTENTE' : ''}',
+                    style: d.f('enAttente') == true
+                        ? const TextStyle(
+                            color: AppColors.orange,
+                            fontWeight: FontWeight.bold,
+                          )
+                        : null,
+                  ),
                   subtitle: Text('${d.f('email') ?? ''}\nUID ${d.id}'),
                   isThreeLine: true,
-                  trailing: IconButton(
-                    tooltip: 'Retirer ce compte',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => d.reference.delete(),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (d.f('enAttente') == true)
+                        TextButton(
+                          onPressed: () =>
+                              d.reference.update({'enAttente': false}),
+                          child: const Text('Valider'),
+                        ),
+                      IconButton(
+                        tooltip: 'Retirer ce compte',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => d.reference.delete(),
+                      ),
+                    ],
                   ),
                 ),
             ],

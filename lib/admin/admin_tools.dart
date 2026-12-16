@@ -208,7 +208,10 @@ class _TeamMapViewState extends State<TeamMapView> {
                       p['quartier'] as String?,
                       p['distanceQuartier'] as num?,
                     ) ??
-                    'Quartier non reconnu',
+                    (p['lat'] is num && p['lng'] is num
+                        ? '${(p['lat'] as num).toStringAsFixed(5)}, '
+                              '${(p['lng'] as num).toStringAsFixed(5)}'
+                        : 'Position inconnue'),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -221,6 +224,18 @@ class _TeamMapViewState extends State<TeamMapView> {
                 '${p['agent'] == null ? '' : '\nAgent : ${p['agent']}'}',
                 style: const TextStyle(fontSize: 15),
               ),
+              if (p['simulee'] == true)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    '⚠ Position SIMULÉE : une application de fausse position '
+                    'GPS est utilisée sur ce téléphone.',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               if (p['exacte'] == false ||
                   (p['precision'] is num && (p['precision'] as num) > 50))
                 Padding(
