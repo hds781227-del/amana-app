@@ -93,9 +93,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         (v == null || v.trim().isEmpty) ? tr(context, 'required') : null;
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.edit
+        title: Text(
+          widget.edit
               ? pick(context, 'Mon profil', 'ملفي')
-              : pick(context, 'Inscription', 'التسجيل'))),
+              : pick(context, 'Inscription', 'التسجيل'),
+        ),
+      ),
       body: Form(
         key: _form,
         child: ListView(
@@ -104,24 +107,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _name,
               validator: (v) => (v == null || v.trim().split(' ').length < 2)
-                  ? pick(context, 'Indiquez le nom et le prénom',
-                      'أدخل الاسم واللقب')
+                  ? pick(
+                      context,
+                      'Indiquez le nom et le prénom',
+                      'أدخل الاسم واللقب',
+                    )
                   : null,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
-                  labelText: pick(context, 'Nom et prénom', 'الاسم واللقب')),
+                labelText: pick(context, 'Nom et prénom', 'الاسم واللقب'),
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _phone,
               validator: (v) =>
                   (v == null || v.replaceAll(RegExp(r'\D'), '').length < 8)
-                      ? pick(context, 'Numéro de téléphone invalide',
-                          'رقم الهاتف غير صالح')
-                      : null,
+                  ? pick(
+                      context,
+                      'Numéro de téléphone invalide',
+                      'رقم الهاتف غير صالح',
+                    )
+                  : null,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
-                  labelText: tr(context, 'phone'), prefixText: '+235 '),
+                labelText: tr(context, 'phone'),
+                prefixText: '+235 ',
+              ),
             ),
             const SizedBox(height: 12),
             StreamBuilder<List<Map<String, dynamic>>>(
@@ -133,22 +145,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   initialValue: ids.contains(_quartierId) ? _quartierId : null,
                   isExpanded: true,
                   decoration: InputDecoration(
-                      labelText: pick(context, 'Quartier de résidence',
-                          'حي السكن')),
+                    labelText: pick(
+                      context,
+                      'Quartier de résidence',
+                      'حي السكن',
+                    ),
+                  ),
                   items: [
                     for (final q in list)
                       DropdownMenuItem(
-                          value: q['id'] as String, child: Text('${q['nom']}')),
+                        value: q['id'] as String,
+                        child: Text('${q['nom']}'),
+                      ),
                   ],
-                  validator: (v) =>
-                      (!_notListed && v == null) ? tr(context, 'required') : null,
+                  validator: (v) => (!_notListed && v == null)
+                      ? tr(context, 'required')
+                      : null,
                   onChanged: _notListed
                       ? null
                       : (v) => setState(() {
-                            _quartierId = v;
-                            _quartierNom = list
-                                .firstWhere((q) => q['id'] == v)['nom'] as String;
-                          }),
+                          _quartierId = v;
+                          _quartierNom =
+                              list.firstWhere((q) => q['id'] == v)['nom']
+                                  as String;
+                        }),
                 );
               },
             ),
@@ -157,19 +177,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
               value: _notListed,
               activeColor: AppColors.orange,
               onChanged: (v) => setState(() => _notListed = v ?? false),
-              title: Text(pick(context, "Mon quartier n'est pas dans la liste",
-                  'حيي غير موجود في القائمة')),
+              title: Text(
+                pick(
+                  context,
+                  "Mon quartier n'est pas dans la liste",
+                  'حيي غير موجود في القائمة',
+                ),
+              ),
             ),
             if (_notListed)
               TextFormField(
                 controller: _other,
                 validator: required,
                 decoration: InputDecoration(
-                    labelText: pick(context, 'Nom de mon quartier', 'اسم حيي'),
-                    helperText: pick(
-                        context,
-                        'Nous le signalons à la direction pour l\'ajouter.',
-                        'سنبلغ الإدارة لإضافته.')),
+                  labelText: pick(context, 'Nom de mon quartier', 'اسم حيي'),
+                  helperText: pick(
+                    context,
+                    'Nous le signalons à la direction pour l\'ajouter.',
+                    'سنبلغ الإدارة لإضافته.',
+                  ),
+                ),
               ),
             if (_error != null)
               Padding(
@@ -184,10 +211,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: AppColors.white))
-                  : Text(widget.edit
-                      ? pick(context, 'Enregistrer', 'حفظ')
-                      : pick(context, 'Créer mon compte', 'إنشاء حسابي')),
+                        strokeWidth: 2.5,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : Text(
+                      widget.edit
+                          ? pick(context, 'Enregistrer', 'حفظ')
+                          : pick(context, 'Créer mon compte', 'إنشاء حسابي'),
+                    ),
             ),
           ],
         ),

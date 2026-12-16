@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_state.dart';
 import '../l10n.dart';
 import '../theme.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Connexion par e-mail et mot de passe pour la direction et les equipes
@@ -52,16 +53,20 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   Future<void> _signIn() async {
     final state = AppScope.read(context);
     final bad = tr(context, 'badLogin');
-    final noRole = pick(context,
-        "Ce compte n'est rattaché ni à la direction ni à une équipe.",
-        'هذا الحساب غير مرتبط بالإدارة أو بفريق.');
+    final noRole = pick(
+      context,
+      "Ce compte n'est rattaché ni à la direction ni à une équipe.",
+      'هذا الحساب غير مرتبط بالإدارة أو بفريق.',
+    );
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: _email.text.trim(), password: _password.text);
+        email: _email.text.trim(),
+        password: _password.text,
+      );
       await state.refresh();
       if (state.role != Role.team && state.role != Role.direction) {
         await claimTeamInvitation(cred.user);
@@ -99,54 +104,72 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          title: Text(pick(context, 'Équipes et direction', 'الفرق والإدارة'))),
+        title: Text(pick(context, 'Équipes et direction', 'الفرق والإدارة')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Image.asset('assets/icone.png', height: 90),
           const SizedBox(height: 8),
-          const Text('AMANA NADIF',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy)),
+          const Text(
+            'AMANA NADIF',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
+          ),
           const SizedBox(height: 24),
           AutofillGroup(
-            child: Column(children: [
-              TextField(
+            child: Column(
+              children: [
+                TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
-                  autofillHints: const [AutofillHints.email, AutofillHints.username],
+                  autofillHints: const [
+                    AutofillHints.email,
+                    AutofillHints.username,
+                  ],
                   style: const TextStyle(fontSize: 18),
-                  decoration: InputDecoration(labelText: tr(context, 'email'))),
-              const SizedBox(height: 12),
-              TextField(
+                  decoration: InputDecoration(labelText: tr(context, 'email')),
+                ),
+                const SizedBox(height: 12),
+                TextField(
                   controller: _password,
                   obscureText: !_showPassword,
                   autofillHints: const [AutofillHints.password],
                   style: const TextStyle(fontSize: 18),
                   decoration: InputDecoration(
-                      labelText: tr(context, 'password'),
-                      suffixIcon: IconButton(
-                          icon: Icon(_showPassword
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword))),
-                  onSubmitted: (_) => _signIn()),
-            ]),
+                    labelText: tr(context, 'password'),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _showPassword ? Icons.visibility_off : Icons.visibility,
+                      ),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                    ),
+                  ),
+                  onSubmitted: (_) => _signIn(),
+                ),
+              ],
+            ),
           ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _remember,
             onChanged: (v) => setState(() => _remember = v ?? true),
-            title: Text(pick(context, 'Se souvenir de mon identifiant',
-                'تذكر معرّفي')),
-            subtitle: Text(pick(context,
+            title: Text(
+              pick(context, 'Se souvenir de mon identifiant', 'تذكر معرّفي'),
+            ),
+            subtitle: Text(
+              pick(
+                context,
                 'Le téléphone peut aussi proposer d\'enregistrer le mot de passe.',
-                'يمكن للهاتف أيضًا حفظ كلمة المرور.')),
+                'يمكن للهاتف أيضًا حفظ كلمة المرور.',
+              ),
+            ),
           ),
           if (_error != null)
             Padding(
@@ -162,7 +185,10 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: AppColors.white))
+                      strokeWidth: 2.5,
+                      color: AppColors.white,
+                    ),
+                  )
                 : Text(tr(context, 'signIn')),
           ),
         ],
@@ -182,8 +208,9 @@ Future<void> claimTeamInvitation(User? user) async {
     final inv = await db.doc('invitationsEquipe/$email').get();
     final team = inv.data()?['equipe'];
     if (team is! String) return;
-    await db
-        .doc('comptesEquipe/${user.uid}')
-        .set({'equipe': team, 'email': email});
+    await db.doc('comptesEquipe/${user.uid}').set({
+      'equipe': team,
+      'email': email,
+    });
   } catch (_) {}
 }

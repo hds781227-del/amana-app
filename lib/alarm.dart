@@ -38,16 +38,19 @@ class OrderAlarm {
   static Future<void> createChannel(FlutterLocalNotificationsPlugin p) async {
     await p
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(const AndroidNotificationChannel(
-          channelId,
-          'Nouvelles commandes (sonnerie)',
-          description: 'Sonne jusqu\'à ce qu\'une équipe prenne la commande',
-          importance: Importance.max,
-          playSound: true,
-          sound: RawResourceAndroidNotificationSound('amana_sonnerie'),
-          enableVibration: true,
-        ));
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            channelId,
+            'Nouvelles commandes (sonnerie)',
+            description: 'Sonne jusqu\'à ce qu\'une équipe prenne la commande',
+            importance: Importance.max,
+            playSound: true,
+            sound: RawResourceAndroidNotificationSound('amana_sonnerie'),
+            enableVibration: true,
+          ),
+        );
   }
 
   /// Commandes qui doivent sonner pour ce profil.
@@ -83,29 +86,42 @@ class OrderAlarm {
   void start({bool ownTimer = true}) {
     stop();
     final db = FirebaseFirestore.instance;
-    _subs.add(db
-        .collection('commandes')
-        .where('equipe', isNull: true)
-        .snapshots()
-        .listen((s) {
-      _pool = [for (final d in s.docs) {...d.data(), 'id': d.id}];
-      _refresh();
-    }, onError: (_) {}));
-    if (role == 'team' && team != null) {
-      _subs.add(db
+    _subs.add(
+      db
           .collection('commandes')
-          .where('equipe', isEqualTo: team)
+          .where('equipe', isNull: true)
           .snapshots()
           .listen((s) {
-        _assigned = [for (final d in s.docs) {...d.data(), 'id': d.id}];
-        _refresh();
-      }, onError: (_) {}));
+            _pool = [
+              for (final d in s.docs) {...d.data(), 'id': d.id},
+            ];
+            _refresh();
+          }, onError: (_) {}),
+    );
+    if (role == 'team' && team != null) {
+      _subs.add(
+        db
+            .collection('commandes')
+            .where('equipe', isEqualTo: team)
+            .snapshots()
+            .listen((s) {
+              _assigned = [
+                for (final d in s.docs) {...d.data(), 'id': d.id},
+              ];
+              _refresh();
+            }, onError: (_) {}),
+      );
     }
     if (ownTimer) _timer = Timer.periodic(remindEvery, (_) => remind());
   }
 
   void _refresh() {
-    final now = pending(role: role, team: team, pool: _pool, assigned: _assigned);
+    final now = pending(
+      role: role,
+      team: team,
+      pool: _pool,
+      assigned: _assigned,
+    );
     final ids = {for (final o in now) '${o['id']}': o};
     for (final id in _ringing.keys.toList()) {
       if (!ids.containsKey(id)) {
@@ -131,10 +147,13 @@ class OrderAlarm {
   Future<void> _show(String id, Map<String, dynamic> o) async {
     final assigned = o['statut'] == 'affectee';
     final title = assigned
-        ? (ar ? 'مهمة جديدة لفريقك – اضغط للقبول' : 'Mission affectée à votre équipe : à accepter')
+        ? (ar
+              ? 'مهمة جديدة لفريقك – اضغط للقبول'
+              : 'Mission affectée à votre équipe : à accepter')
         : (ar ? 'طلب جديد – بانتظار فريق' : 'Nouvelle commande : à prendre');
     final body =
-        '${o['service'] ?? ''} · ${o['quartier'] ?? ''} · ${o['nom'] ?? ''}'.trim();
+        '${o['service'] ?? ''} · ${o['quartier'] ?? ''} · ${o['nom'] ?? ''}'
+            .trim();
     try {
       await plugin.show(
         id: idFor(id),

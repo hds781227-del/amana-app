@@ -5,8 +5,7 @@ import 'package:material_ui/material_ui.dart';
 const Map<String, Map<String, String>> _texts = {
   'fr': {
     'welcome': 'Bienvenue',
-    'chooseLanguage':
-        "Choisissez la langue de l'application. Vous pourrez la changer à tout moment dans les paramètres.",
+    'chooseLanguage': "Choisissez la langue de l'application. Vous pourrez la changer à tout moment dans les paramètres.",
     'continue': 'Continuer',
     'slogan': 'Le contrôle entre vos mains !',
     'homeTitle': 'Que souhaitez-vous faire nettoyer ?',
@@ -27,14 +26,12 @@ const Map<String, Map<String, String>> _texts = {
     'width': 'Largeur (m)',
     'perM2': 'par m²',
     'onQuote': 'Sur devis',
-    'quoteIntro':
-        "Le prix est fixé après la visite d'un technicien. Décrivez le chantier, nous vous rappelons.",
+    'quoteIntro': "Le prix est fixé après la visite d'un technicien. Décrivez le chantier, nous vous rappelons.",
     'name': 'Nom',
     'phone': 'Téléphone',
     'description': 'Description du chantier',
     'requestQuote': 'Demander un devis',
-    'gpsNote':
-        "Le prix couvre l'installation. L'abonnement data de la puce GPS (environ 2 000 FCFA par mois pour 1 Go) reste à la charge du client.",
+    'gpsNote': "Le prix couvre l'installation. L'abonnement data de la puce GPS (environ 2 000 FCFA par mois pour 1 Go) reste à la charge du client.",
     'checkout': 'Finaliser la commande',
     'date': 'Date et heure',
     'pickDate': 'Choisir une date',
@@ -46,8 +43,7 @@ const Map<String, Map<String, String>> _texts = {
     'total': 'Total',
     'confirm': 'Confirmer la commande',
     'orderSent': 'Commande envoyée',
-    'orderSentBody':
-        'Nous avons reçu votre commande avec votre position. Une équipe vous contactera très vite.',
+    'orderSentBody': 'Nous avons reçu votre commande avec votre position. Une équipe vous contactera très vite.',
     'quoteSent': 'Demande envoyée',
     'quoteSentBody':
         'Un technicien vous appellera pour fixer la visite du chantier.',
@@ -57,8 +53,7 @@ const Map<String, Map<String, String>> _texts = {
     'sendError':
         "L'envoi a échoué. Vérifiez votre connexion internet et réessayez.",
     'orderQueued': 'Commande enregistrée',
-    'orderQueuedBody':
-        "Votre connexion est lente : la commande est gardée sur le téléphone et partira automatiquement dès que le réseau revient. Gardez l'appli ouverte quelques instants.",
+    'orderQueuedBody': "Votre connexion est lente : la commande est gardée sur le téléphone et partira automatiquement dès que le réseau revient. Gardez l'appli ouverte quelques instants.",
     'admin': 'Espace administration',
     'email': 'E-mail',
     'password': 'Mot de passe',
@@ -82,8 +77,7 @@ const Map<String, Map<String, String>> _texts = {
   },
   'ar': {
     'welcome': 'مرحبًا',
-    'chooseLanguage':
-        'اختر لغة التطبيق. يمكنك تغييرها في أي وقت من الإعدادات.',
+    'chooseLanguage': 'اختر لغة التطبيق. يمكنك تغييرها في أي وقت من الإعدادات.',
     'continue': 'متابعة',
     'slogan': 'التحكم بين يديك!',
     'homeTitle': 'ماذا تريد أن تنظف؟',
@@ -104,14 +98,12 @@ const Map<String, Map<String, String>> _texts = {
     'width': 'العرض (م)',
     'perM2': 'للمتر المربع',
     'onQuote': 'حسب عرض السعر',
-    'quoteIntro':
-        'يُحدَّد السعر بعد زيارة الفني. صف لنا الورشة وسنتصل بك.',
+    'quoteIntro': 'يُحدَّد السعر بعد زيارة الفني. صف لنا الورشة وسنتصل بك.',
     'name': 'الاسم',
     'phone': 'الهاتف',
     'description': 'وصف الورشة',
     'requestQuote': 'طلب عرض سعر',
-    'gpsNote':
-        'السعر يشمل التركيب فقط. اشتراك الإنترنت لشريحة GPS (حوالي 2000 فرنك شهريًا لـ 1 جيغا) على حساب العميل.',
+    'gpsNote': 'السعر يشمل التركيب فقط. اشتراك الإنترنت لشريحة GPS (حوالي 2000 فرنك شهريًا لـ 1 جيغا) على حساب العميل.',
     'checkout': 'إتمام الطلب',
     'date': 'التاريخ والوقت',
     'pickDate': 'اختر تاريخًا',
@@ -123,8 +115,7 @@ const Map<String, Map<String, String>> _texts = {
     'total': 'المجموع',
     'confirm': 'تأكيد الطلب',
     'orderSent': 'تم إرسال الطلب',
-    'orderSentBody':
-        'استلمنا طلبك مع موقعك. سيتصل بك فريقنا قريبًا.',
+    'orderSentBody': 'استلمنا طلبك مع موقعك. سيتصل بك فريقنا قريبًا.',
     'quoteSent': 'تم إرسال الطلب',
     'quoteSentBody': 'سيتصل بك فني لتحديد موعد زيارة الورشة.',
     'backHome': 'العودة إلى الرئيسية',
@@ -132,8 +123,7 @@ const Map<String, Map<String, String>> _texts = {
     'nothingSelected': 'اختر خدمة واحدة على الأقل',
     'sendError': 'تعذّر الإرسال. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.',
     'orderQueued': 'تم حفظ الطلب',
-    'orderQueuedBody':
-        'الاتصال بطيء: الطلب محفوظ في الهاتف وسيُرسل تلقائيًا عند عودة الشبكة. أبقِ التطبيق مفتوحًا لحظات.',
+    'orderQueuedBody': 'الاتصال بطيء: الطلب محفوظ في الهاتف وسيُرسل تلقائيًا عند عودة الشبكة. أبقِ التطبيق مفتوحًا لحظات.',
     'admin': 'مساحة الإدارة',
     'email': 'البريد الإلكتروني',
     'password': 'كلمة المرور',

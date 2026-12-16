@@ -25,7 +25,10 @@ class PositionSender {
   static const maxSilence = Duration(minutes: 5);
 
   void start() {
-    _qSub ??= QuartierService.active().listen((q) => _quartiers = q, onError: (_) {});
+    _qSub ??= QuartierService.active().listen(
+      (q) => _quartiers = q,
+      onError: (_) {},
+    );
   }
 
   void stop() {
@@ -45,9 +48,11 @@ class PositionSender {
         return;
       }
       final p = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 30)));
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 30),
+        ),
+      );
       final now = DateTime.now();
       final moved = _lat == null
           ? double.infinity
@@ -61,7 +66,10 @@ class PositionSender {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
       final q = matchQuartier(
-          lat: p.latitude, lng: p.longitude, quartiers: _quartiers);
+        lat: p.latitude,
+        lng: p.longitude,
+        quartiers: _quartiers,
+      );
       await _ref.set({
         'lat': p.latitude,
         'lng': p.longitude,

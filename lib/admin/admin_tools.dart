@@ -13,11 +13,13 @@ import 'admin_data.dart';
 
 /// Carte des equipes (14/12) : position du telephone de chaque equipe,
 /// toutes ensemble. Carte OpenStreetMap gratuite (pas de cle Google).
-class TeamMapView extends StatelessWidget {
+/// Ou sont les equipes (1.6.0) : une liste simple d'abord, lisible par
+/// un debutant ; la carte reste disponible derriere un bouton.
+class TeamMapView extends StatefulWidget {
   const TeamMapView({super.key});
 
   /// Une equipe est "connectee" si son telephone a envoye sa position il y a
-  /// moins de 10 minutes (envoi toutes les 3 minutes).
+  /// moins de 10 minutes.
   static const online = Duration(minutes: 10);
   static const ndjamena = LatLng(12.1131, 15.0491);
   static const colors = {
@@ -29,121 +31,242 @@ class TeamMapView extends StatelessWidget {
   };
 
   @override
+  State<TeamMapView> createState() => _TeamMapViewState();
+}
+
+/// "à l'instant", "il y a 4 min", "il y a 2 h", "il y a 3 jours".
+String sinceText(DateTime? d, DateTime now) {
+  if (d == null) return 'jamais';
+  final m = now.difference(d).inMinutes;
+  if (m < 1) return 'à l\'instant';
+  if (m < 60) return 'il y a $m min';
+  final h = m ~/ 60;
+  if (h < 24) return 'il y a $h h';
+  final j = h ~/ 24;
+  return 'il y a $j jour${j > 1 ? 's' : ''}';
+}
+
+class _TeamMapViewState extends State<TeamMapView> {
+  bool _map = false;
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream:
-          FirebaseFirestore.instance.collection('positionsEquipes').snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('positionsEquipes')
+          .snapshots(),
       builder: (context, snap) {
         if (snap.hasError && !snap.hasData) {
           return Center(child: Text('${snap.error}'));
         }
         final now = DateTime.now();
         final byTeam = {
-          for (final d in snap.data?.docs ?? const []) d.id: d.data()
+          for (final d in snap.data?.docs ?? const []) d.id: d.data(),
         };
         bool isOnline(Map<String, dynamic>? p) {
           final le = asDate(p?['le']);
           return p != null &&
               p['enLigne'] != false &&
               le != null &&
-              now.difference(le) < online;
+              now.difference(le) < TeamMapView.online;
         }
 
+        Color color(String t) =>
+            isOnline(byTeam[t]) ? TeamMapView.colors[t]! : Colors.grey;
         final points = [
           for (final t in teams)
             if (byTeam[t]?['lat'] is num && byTeam[t]?['lng'] is num)
-              (t, LatLng((byTeam[t]!['lat'] as num).toDouble(),
-                  (byTeam[t]!['lng'] as num).toDouble()))
-        ];
-        return Column(children: [
-          SizedBox(
-            height: 360,
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: points.isEmpty ? ndjamena : points.first.$2,
-                initialZoom: 12,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.tappaulamana.amanaApp',
+              (
+                t,
+                LatLng(
+                  (byTeam[t]!['lat'] as num).toDouble(),
+                  (byTeam[t]!['lng'] as num).toDouble(),
                 ),
-                MarkerLayer(markers: [
-                  for (final (t, p) in points)
-                    Marker(
-                      point: p,
-                      width: 64,
-                      height: 64,
-                      child: Column(children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: isOnline(byTeam[t])
-                                  ? colors[t]
-                                  : Colors.grey,
-                              borderRadius: BorderRadius.circular(10)),
-                          child: Text(t,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900)),
-                        ),
-                        Icon(Icons.location_on,
-                            size: 34,
-                            color:
-                                isOnline(byTeam[t]) ? colors[t] : Colors.grey),
-                      ]),
-                    ),
-                ]),
-                SimpleAttributionLayer(
-                    builder: (_) => const Text('© OpenStreetMap contributors',
-                        style: TextStyle(fontSize: 11))),
-              ],
+              ),
+        ];
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final t in teams)
+              _teamCard(
+                context,
+                t,
+                byTeam[t],
+                color(t),
+                isOnline(byTeam[t]),
+                now,
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _map = !_map),
+              icon: Icon(_map ? Icons.expand_less : Icons.map_outlined),
+              label: Text(
+                _map
+                    ? 'Cacher la carte'
+                    : 'Voir toutes les équipes sur une carte',
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView(padding: const EdgeInsets.all(12), children: [
-              for (final t in teams)
-                Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor:
-                          isOnline(byTeam[t]) ? colors[t] : Colors.grey,
-                      child: Text(t,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12)),
+            if (_map)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  height: 360,
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: points.isEmpty
+                          ? TeamMapView.ndjamena
+                          : points.first.$2,
+                      initialZoom: 12,
                     ),
-                    title: Text(
-                        'Équipe $t · ${isOnline(byTeam[t]) ? 'connectée' : 'non connectée'}',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(byTeam[t] == null
-                        ? 'Aucune position reçue'
-                        : '${byTeam[t]!['quartier'] ?? 'Quartier inconnu'}'
-                            '${byTeam[t]!['agent'] == null ? '' : ' · ${byTeam[t]!['agent']}'}'
-                            ' · vue le ${formatDateTime(context, byTeam[t]!['le'])}'),
-                    trailing: byTeam[t]?['lat'] == null
-                        ? null
-                        : IconButton(
-                            tooltip: 'Ouvrir dans Google Maps',
-                            icon: const Icon(Icons.map, color: AppColors.navy),
-                            onPressed: () => openUri(
-                                context,
-                                Uri.parse(
-                                    'https://www.google.com/maps/search/?api=1&query=${byTeam[t]!['lat']},${byTeam[t]!['lng']}'))),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.tappaulamana.amanaApp',
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          for (final (t, p) in points)
+                            Marker(
+                              point: p,
+                              width: 64,
+                              height: 64,
+                              child: Column(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: color(t),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      t,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.location_on,
+                                    size: 34,
+                                    color: color(t),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      SimpleAttributionLayer(
+                        builder: (_) => const Text(
+                          '© OpenStreetMap contributors',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text(
-                    'Position en temps réel : envoyée chaque minute quand l\'équipe se déplace (au moins toutes les 5 minutes), même appli fermée, tant que la localisation et les données du téléphone sont activées.',
-                    style: TextStyle(color: AppColors.muted)),
               ),
-            ]),
-          ),
-        ]);
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text(
+                'Vert ou couleur = téléphone de l\'équipe connecté (position reçue il y a moins de 10 minutes). '
+                'Gris = pas de nouvelles : téléphone éteint, sans internet ou localisation coupée.',
+                style: TextStyle(color: AppColors.muted),
+              ),
+            ),
+          ],
+        );
       },
+    );
+  }
+
+  Widget _teamCard(
+    BuildContext context,
+    String t,
+    Map<String, dynamic>? p,
+    Color c,
+    bool on,
+    DateTime now,
+  ) {
+    final hasPos = p?['lat'] is num && p?['lng'] is num;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: c,
+                  child: Text(
+                    t,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Équipe $t',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      Text(
+                        on ? '● Connectée' : '● Pas de nouvelles',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: on ? const Color(0xFF2E7D32) : AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              p == null
+                  ? 'Aucune position reçue pour le moment.'
+                  : 'Vue ${sinceText(asDate(p['le']), now)}'
+                        '${p['quartier'] == null ? '' : ' · près de ${p['quartier']}'}'
+                        '${p['agent'] == null ? '' : '\nAgent : ${p['agent']}'}',
+              style: const TextStyle(fontSize: 16),
+            ),
+            if (hasPos) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => openUri(
+                    context,
+                    Uri.parse(
+                      'https://www.google.com/maps/search/?api=1&query=${p!['lat']},${p['lng']}',
+                    ),
+                  ),
+                  icon: const Icon(Icons.place),
+                  label: const Text('Voir sur Google Maps'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -167,23 +290,31 @@ class _ResetViewState extends State<ResetView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Tout effacer ?'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
               'Toutes les commandes, devis, paiements, dépenses et positions seront supprimés définitivement. '
               'Les comptes, équipes, agents, quartiers et services sont gardés.\n\n'
-              'Pour confirmer, écrivez EFFACER :'),
-          TextField(controller: c, autofocus: true),
-        ]),
+              'Pour confirmer, écrivez EFFACER :',
+            ),
+            TextField(controller: c, autofocus: true),
+          ],
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
           ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red, minimumSize: const Size(120, 48)),
-              onPressed: () =>
-                  Navigator.pop(ctx, c.text.trim().toUpperCase() == 'EFFACER'),
-              child: const Text('Effacer')),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              minimumSize: const Size(120, 48),
+            ),
+            onPressed: () =>
+                Navigator.pop(ctx, c.text.trim().toUpperCase() == 'EFFACER'),
+            child: const Text('Effacer'),
+          ),
         ],
       ),
     );
@@ -192,7 +323,8 @@ class _ResetViewState extends State<ResetView> {
     setState(() => _busy = true);
     try {
       final n = await OrderService.resetTestData(
-          progress: (p) => mounted ? setState(() => _progress = p) : null);
+        progress: (p) => mounted ? setState(() => _progress = p) : null,
+      );
       widget.data.restart();
       if (mounted) snack(context, 'Données effacées ($n éléments).');
     } catch (e) {
@@ -204,34 +336,47 @@ class _ResetViewState extends State<ResetView> {
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Données de test',
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Données de test',
           style: TextStyle(
-              fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.navy)),
-      const SizedBox(height: 8),
-      Text('Actuellement : ${d.orders.length} commande(s), '
-          '${d.payments.length} paiement(s), ${d.expenses.length} dépense(s).'),
-      const SizedBox(height: 16),
-      const Text(
-          'Pour supprimer un seul élément : ouvrez la commande (bouton « Supprimer »), '
-          'ou touchez la corbeille dans Dépenses ou Paiements.'),
-      const SizedBox(height: 24),
-      ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-        onPressed: _busy ? null : _reset,
-        icon: const Icon(Icons.delete_forever),
-        label: const Text('Réinitialiser : tout effacer'),
-      ),
-      if (_busy)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 16),
-            Expanded(child: Text(_progress)),
-          ]),
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppColors.navy,
+          ),
         ),
-    ]);
+        const SizedBox(height: 8),
+        Text(
+          'Actuellement : ${d.orders.length} commande(s), '
+          '${d.payments.length} paiement(s), ${d.expenses.length} dépense(s).',
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Pour supprimer un seul élément : ouvrez la commande (bouton « Supprimer »), '
+          'ou touchez la corbeille dans Dépenses ou Paiements.',
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: _busy ? null : _reset,
+          icon: const Icon(Icons.delete_forever),
+          label: const Text('Réinitialiser : tout effacer'),
+        ),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 16),
+                Expanded(child: Text(_progress)),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -244,13 +389,17 @@ Future<bool> confirmDelete(BuildContext context, String what) async =>
         content: const Text('Cette suppression est définitive.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
           ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red, minimumSize: const Size(120, 48)),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supprimer')),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              minimumSize: const Size(120, 48),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
         ],
       ),
     ) ==

@@ -28,7 +28,8 @@ String planStatus(Map<String, dynamic> o, {String? forTeam}) {
 
 int _minutes(String hhmm) {
   final p = hhmm.split(':');
-  return (int.tryParse(p[0]) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  return (int.tryParse(p[0]) ?? 0) * 60 +
+      (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
 }
 
 /// Une ligne du planning : creneau (ou hors creneau) et commande eventuelle.
@@ -38,7 +39,8 @@ class PlanRow {
   final String to;
   final Map<String, dynamic>? order;
   const PlanRow(this.label, this.from, this.to, this.order);
-  String get hours => '${from.replaceAll(':', 'h')} – ${to.replaceAll(':', 'h')}';
+  String get hours =>
+      '${from.replaceAll(':', 'h')} – ${to.replaceAll(':', 'h')}';
 }
 
 /// Planning d'une equipe pour un jour : les 4 creneaux, puis la reserve.
@@ -46,17 +48,29 @@ class PlanRow {
 /// celles sans heure ou en double remplissent les creneaux libres, puis la
 /// reserve.
 List<PlanRow> teamDayPlan(
-    Iterable<Map<String, dynamic>> orders, String team, DateTime day) {
+  Iterable<Map<String, dynamic>> orders,
+  String team,
+  DateTime day,
+) {
   bool sameDay(DateTime? d) =>
-      d != null && d.year == day.year && d.month == day.month && d.day == day.day;
-  final list = [
-    for (final o in orders)
-      if ((o['equipe'] == team ||
-              ((o['equipesPrecedentes'] as List?) ?? const []).contains(team)) &&
-          sameDay(planDay(o)))
-        o
-  ]..sort((a, b) => _minutes('${a['heurePassage'] ?? '99:99'}')
-      .compareTo(_minutes('${b['heurePassage'] ?? '99:99'}')));
+      d != null &&
+      d.year == day.year &&
+      d.month == day.month &&
+      d.day == day.day;
+  final list =
+      [
+        for (final o in orders)
+          if ((o['equipe'] == team ||
+                  ((o['equipesPrecedentes'] as List?) ?? const []).contains(
+                    team,
+                  )) &&
+              sameDay(planDay(o)))
+            o,
+      ]..sort(
+        (a, b) =>
+            _minutes('${a['heurePassage'] ?? '99:99'}')
+                .compareTo(_minutes('${b['heurePassage'] ?? '99:99'}')),
+      );
   final slots = [...daySlots, ...reserveSlots];
   final placed = List<Map<String, dynamic>?>.filled(slots.length, null);
   final extra = <Map<String, dynamic>>[];
@@ -65,7 +79,9 @@ List<PlanRow> teamDayPlan(
     var i = -1;
     if (h.contains(':')) {
       final m = _minutes(h);
-      i = slots.indexWhere((s) => m >= _minutes(s.$1) - 30 && m < _minutes(s.$2));
+      i = slots.indexWhere(
+        (s) => m >= _minutes(s.$1) - 30 && m < _minutes(s.$2),
+      );
     }
     if (i >= 0 && placed[i] == null) {
       placed[i] = o;
@@ -79,8 +95,12 @@ List<PlanRow> teamDayPlan(
   }
   final rows = <PlanRow>[
     for (var i = 0; i < slots.length; i++)
-      PlanRow(i < daySlots.length ? '${i + 1}' : 'R', slots[i].$1, slots[i].$2,
-          placed[i]),
+      PlanRow(
+        i < daySlots.length ? '${i + 1}' : 'R',
+        slots[i].$1,
+        slots[i].$2,
+        placed[i],
+      ),
   ];
   // Au-dela de 6 : lignes supplementaires sans creneau.
   final shown = placed.whereType<Map<String, dynamic>>().toSet();
@@ -93,11 +113,14 @@ List<PlanRow> teamDayPlan(
 }
 
 /// Prochain creneau libre (heure de debut) pour une equipe aujourd'hui.
-String? nextFreeSlot(Iterable<Map<String, dynamic>> teamOrders, String team,
-    DateTime now) {
+String? nextFreeSlot(
+  Iterable<Map<String, dynamic>> teamOrders,
+  String team,
+  DateTime now,
+) {
   final taken = {
     for (final r in teamDayPlan(teamOrders, team, now))
-      if (r.order != null && busyOrDone(r.order!)) r.from
+      if (r.order != null && busyOrDone(r.order!)) r.from,
   };
   final nowMin = now.hour * 60 + now.minute;
   for (final s in [...daySlots, ...reserveSlots]) {

@@ -19,21 +19,21 @@ Future<void> main() async {
   // Si un element ne peut pas s'afficher, on montre un message clair au
   // lieu d'une zone grise (bug du 14/12), et le reste de l'ecran marche.
   ErrorWidget.builder = (details) => Material(
-        color: const Color(0xFFFFF3E0),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Text(
-              'Un élément n\'a pas pu s\'afficher. Touchez Actualiser ; '
-              'si cela continue, faites une capture d\'écran pour la direction.\n\n'
-              '${details.exceptionAsString().split('\n').first}',
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(color: Color(0xFF12345A), fontSize: 15),
-            ),
-          ),
+    color: const Color(0xFFFFF3E0),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: Text(
+          'Un élément n\'a pas pu s\'afficher. Touchez Actualiser ; '
+          'si cela continue, faites une capture d\'écran pour la direction.\n\n'
+          '${details.exceptionAsString().split('\n').first}',
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(color: Color(0xFF12345A), fontSize: 15),
         ),
-      );
+      ),
+    ),
+  );
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FlutterForegroundTask.initCommunicationPort();
   await Notifier.init();
@@ -86,19 +86,25 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.white,
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/icone.png', width: 140),
-            const SizedBox(height: 16),
-            const Text('AMANA NADIF',
-                style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy)),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
-          ]),
-        ),
-      );
+    backgroundColor: AppColors.white,
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/icone.png', width: 140),
+          const SizedBox(height: 16),
+          const Text(
+            'AMANA NADIF',
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 24),
+          const CircularProgressIndicator(),
+        ],
+      ),
+    ),
+  );
 }

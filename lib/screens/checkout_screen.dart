@@ -31,17 +31,18 @@ class CheckoutScreen extends StatefulWidget {
 
   /// Commande saisie par la direction pour un client qui a telephone.
   final Map<String, dynamic>? phoneClient;
-  const CheckoutScreen(
-      {super.key,
-      required this.category,
-      required this.service,
-      required this.lines,
-      this.quote = false,
-      this.estimate = false,
-      this.showDataPlan = false,
-      this.details = const {},
-      this.location,
-      this.phoneClient});
+  const CheckoutScreen({
+    super.key,
+    required this.category,
+    required this.service,
+    required this.lines,
+    this.quote = false,
+    this.estimate = false,
+    this.showDataPlan = false,
+    this.details = const {},
+    this.location,
+    this.phoneClient,
+  });
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -78,17 +79,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final loc = widget.location;
     if (loc != null && _phone == null) {
       _detecting = true;
-      QuartierService.active().first.then((list) => detectQuartier(loc, list))
+      QuartierService.active().first
+          .then((list) => detectQuartier(loc, list))
           .then((d) {
-        if (mounted) {
-          setState(() {
-            _detected = d;
-            _detecting = false;
+            if (mounted) {
+              setState(() {
+                _detected = d;
+                _detecting = false;
+              });
+            }
+          })
+          .catchError((_) {
+            if (mounted) setState(() => _detecting = false);
           });
-        }
-      }).catchError((_) {
-        if (mounted) setState(() => _detecting = false);
-      });
     }
   }
 
@@ -102,12 +105,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _phone != null || _place == 'autre' ? null : widget.location;
 
   void _chooseHere() => setState(() {
-        _place = 'ici';
-        if (_detected != null) {
-          _quartier = _detected!.nom;
-          _quartierId = _detected!.id;
-        }
-      });
+    _place = 'ici';
+    if (_detected != null) {
+      _quartier = _detected!.nom;
+      _quartierId = _detected!.id;
+    }
+  });
 
   @override
   void dispose() {
@@ -120,15 +123,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _confirm() async {
     if (!_form.currentState!.validate()) return;
     if (_mismatch && _place == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(pick(context,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            pick(
+              context,
               'Indiquez où a lieu la prestation : ici ou à une autre adresse.',
-              'حدد مكان الخدمة: هنا أو في عنوان آخر.'))));
+              'حدد مكان الخدمة: هنا أو في عنوان آخر.',
+            ),
+          ),
+        ),
+      );
       return;
     }
-    final sentTitle = widget.quote ? tr(context, 'quoteSent') : tr(context, 'orderSent');
-    final sentBody =
-        widget.quote ? tr(context, 'quoteSentBody') : tr(context, 'orderSentBody');
+    final sentTitle = widget.quote
+        ? tr(context, 'quoteSent')
+        : tr(context, 'orderSent');
+    final sentBody = widget.quote
+        ? tr(context, 'quoteSentBody')
+        : tr(context, 'orderSentBody');
     final queued = (tr(context, 'orderQueued'), tr(context, 'orderQueuedBody'));
     final error = tr(context, 'sendError');
     final langue = Localizations.localeOf(context).languageCode;
@@ -159,8 +172,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         wishedDay: _day == null
             ? null
             : _day!.id == 'autre'
-                ? (_otherDay.text.trim().isEmpty ? null : _otherDay.text.trim())
-                : _day!.fr,
+            ? (_otherDay.text.trim().isEmpty ? null : _otherDay.text.trim())
+            : _day!.fr,
         quartier: _quartier,
         quartierId: _quartierId,
         address: _address.text.trim(),
@@ -170,15 +183,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         langue: langue,
       );
       if (!mounted) return;
-      final (title, body) =
-          status == SendStatus.sent ? (sentTitle, sentBody) : queued;
+      final (title, body) = status == SendStatus.sent
+          ? (sentTitle, sentBody)
+          : queued;
       Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-              builder: (_) => _phone != null
-                  ? DoneScreen(title: title, body: '$numero\n\n$body')
-                  : SearchingScreen(
-                      orderId: numero, queued: status != SendStatus.sent)),
-          (r) => r.isFirst);
+        MaterialPageRoute(
+          builder: (_) => _phone != null
+              ? DoneScreen(title: title, body: '$numero\n\n$body')
+              : SearchingScreen(
+                  orderId: numero,
+                  queued: status != SendStatus.sent,
+                ),
+        ),
+        (r) => r.isFirst,
+      );
     } on FirebaseException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
@@ -204,29 +222,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.service,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, color: AppColors.navy)),
+                    Text(
+                      widget.service,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     if (widget.quote && !widget.estimate)
-                      Text(pick(context, 'Prix sur devis après visite d\'évaluation',
-                          'السعر حسب العرض بعد زيارة التقييم'))
+                      Text(
+                        pick(
+                          context,
+                          'Prix sur devis après visite d\'évaluation',
+                          'السعر حسب العرض بعد زيارة التقييم',
+                        ),
+                      )
                     else ...[
                       if (widget.estimate)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text(
-                              pick(context,
-                                  'Estimation : le montant exact sera confirmé après la visite du technicien.',
-                                  'تقدير: يتم تأكيد المبلغ النهائي بعد زيارة الفني.'),
-                              style: const TextStyle(color: AppColors.muted)),
+                            pick(
+                              context,
+                              'Estimation : le montant exact sera confirmé après la visite du technicien.',
+                              'تقدير: يتم تأكيد المبلغ النهائي بعد زيارة الفني.',
+                            ),
+                            style: const TextStyle(color: AppColors.muted),
+                          ),
                         ),
                       PricingTable(
-                          lines: [for (final l in widget.lines) l.toMap()],
-                          subtotal: pricing.subtotal,
-                          discountPercent: pricing.discountPercent,
-                          discount: pricing.discount,
-                          total: pricing.total),
+                        lines: [for (final l in widget.lines) l.toMap()],
+                        subtotal: pricing.subtotal,
+                        discountPercent: pricing.discountPercent,
+                        discount: pricing.discount,
+                        total: pricing.total,
+                      ),
                     ],
                   ],
                 ),
@@ -236,10 +267,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 10),
               const DataPlanNote(),
             ],
-            sectionTitle(widget.quote
-                ? pick(context, 'Jour souhaité pour la visite (facultatif)',
-                    'اليوم المفضل للزيارة (اختياري)')
-                : pick(context, 'Jour souhaité (facultatif)', 'اليوم المفضل (اختياري)')),
+            sectionTitle(
+              widget.quote
+                  ? pick(
+                      context,
+                      'Jour souhaité pour la visite (facultatif)',
+                      'اليوم المفضل للزيارة (اختياري)',
+                    )
+                  : pick(
+                      context,
+                      'Jour souhaité (facultatif)',
+                      'اليوم المفضل (اختياري)',
+                    ),
+            ),
             DropdownButtonFormField<String>(
               initialValue: _day?.id,
               isExpanded: true,
@@ -249,11 +289,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               items: [
                 for (final c in dayChoices(DateTime.now()))
-                  DropdownMenuItem(value: c.id, child: Text(pick(context, c.fr, c.ar))),
+                  DropdownMenuItem(
+                    value: c.id,
+                    child: Text(pick(context, c.fr, c.ar)),
+                  ),
               ],
-              onChanged: (v) => setState(() => _day = dayChoices(DateTime.now())
-                  .where((c) => c.id == v)
-                  .firstOrNull),
+              onChanged: (v) => setState(
+                () =>
+                    _day = dayChoices(DateTime.now())
+                        .where((c) => c.id == v)
+                        .firstOrNull,
+              ),
             ),
             if (_day?.id == 'autre')
               Padding(
@@ -262,35 +308,55 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   controller: _otherDay,
                   maxLength: 80,
                   decoration: InputDecoration(
-                      labelText: pick(context, 'Quel jour ?', 'أي يوم؟'),
-                      hintText: pick(context, 'Ex. : samedi prochain, fin du mois…',
-                          'مثال: السبت القادم، نهاية الشهر…')),
+                    labelText: pick(context, 'Quel jour ?', 'أي يوم؟'),
+                    hintText: pick(
+                      context,
+                      'Ex. : samedi prochain, fin du mois…',
+                      'مثال: السبت القادم، نهاية الشهر…',
+                    ),
+                  ),
                 ),
               ),
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                  pick(context,
-                      'L\'heure de passage vous sera communiquée par notre équipe.',
-                      'سيبلغك فريقنا بموعد المرور.'),
-                  style: const TextStyle(color: AppColors.muted)),
+                pick(
+                  context,
+                  'L\'heure de passage vous sera communiquée par notre équipe.',
+                  'سيبلغك فريقنا بموعد المرور.',
+                ),
+                style: const TextStyle(color: AppColors.muted),
+              ),
             ),
-            sectionTitle(pick(context, 'Adresse d\'intervention', 'عنوان التدخل')),
+            sectionTitle(
+              pick(context, 'Adresse d\'intervention', 'عنوان التدخل'),
+            ),
             if (_detecting)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                    pick(context, 'Vérification de votre quartier…', 'جارٍ التحقق من حيّك…'),
-                    style: const TextStyle(color: AppColors.muted)),
+                  pick(
+                    context,
+                    'Vérification de votre quartier…',
+                    'جارٍ التحقق من حيّك…',
+                  ),
+                  style: const TextStyle(color: AppColors.muted),
+                ),
               ),
             if (_detected != null && !_mismatch && _place == null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                    pick(context, '✓ Position GPS confirmée : ${_detected!.nom}',
-                        '✓ تم تأكيد الموقع: ${_detected!.nom}'),
-                    style: const TextStyle(
-                        color: Color(0xFF2E7D4F), fontWeight: FontWeight.w600)),
+                  pick(
+                    context,
+                    '✓ Position GPS confirmée : ${_detected!.nom}',
+                    '✓ تم تأكيد الموقع: ${_detected!.nom}',
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xFF2E7D4F),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             if (_mismatch || _place != null && _detected != null)
               Card(
@@ -298,45 +364,72 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                            pick(context, 'Votre téléphone est à : ${_detected!.nom}',
-                                'هاتفك موجود في: ${_detected!.nom}'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy)),
-                        Text(pick(context, 'La prestation a lieu :', 'مكان الخدمة:')),
-                        RadioGroup<String>(
-                          groupValue: _place,
-                          onChanged: (v) =>
-                              v == 'ici' ? _chooseHere() : setState(() => _place = v),
-                          child: Column(children: [
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pick(
+                          context,
+                          'Votre téléphone est à : ${_detected!.nom}',
+                          'هاتفك موجود في: ${_detected!.nom}',
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      Text(
+                        pick(context, 'La prestation a lieu :', 'مكان الخدمة:'),
+                      ),
+                      RadioGroup<String>(
+                        groupValue: _place,
+                        onChanged: (v) => v == 'ici'
+                            ? _chooseHere()
+                            : setState(() => _place = v),
+                        child: Column(
+                          children: [
                             RadioListTile<String>(
                               value: 'ici',
                               dense: true,
                               activeColor: AppColors.orange,
-                              title: Text(pick(context, 'Ici (${_detected!.nom})',
-                                  'هنا (${_detected!.nom})')),
-                              subtitle: Text(pick(
+                              title: Text(
+                                pick(
+                                  context,
+                                  'Ici (${_detected!.nom})',
+                                  'هنا (${_detected!.nom})',
+                                ),
+                              ),
+                              subtitle: Text(
+                                pick(
                                   context,
                                   "L'équipe viendra à ma position GPS",
-                                  'سيأتي الفريق إلى موقعي')),
+                                  'سيأتي الفريق إلى موقعي',
+                                ),
+                              ),
                             ),
                             RadioListTile<String>(
                               value: 'autre',
                               dense: true,
                               activeColor: AppColors.orange,
-                              title: Text(pick(context, 'À une autre adresse',
-                                  'في عنوان آخر')),
-                              subtitle: Text(pick(
+                              title: Text(
+                                pick(
+                                  context,
+                                  'À une autre adresse',
+                                  'في عنوان آخر',
+                                ),
+                              ),
+                              subtitle: Text(
+                                pick(
                                   context,
                                   'Ex. : je suis au bureau, la prestation est à la maison',
-                                  'مثال: أنا في المكتب والخدمة في المنزل')),
+                                  'مثال: أنا في المكتب والخدمة في المنزل',
+                                ),
+                              ),
                             ),
-                          ]),
+                          ],
                         ),
-                      ]),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             StreamBuilder<List<Map<String, dynamic>>>(
@@ -349,11 +442,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   isExpanded: true,
                   hint: Text(_quartier),
                   decoration: InputDecoration(
-                      labelText: pick(context, 'Quartier', 'الحي')),
+                    labelText: pick(context, 'Quartier', 'الحي'),
+                  ),
                   items: [
                     for (final q in list)
                       DropdownMenuItem(
-                          value: q['id'] as String, child: Text('${q['nom']}')),
+                        value: q['id'] as String,
+                        child: Text('${q['nom']}'),
+                      ),
                   ],
                   validator: (_) =>
                       _quartier.isEmpty ? tr(context, 'required') : null,
@@ -369,25 +465,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (!noGps)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text('${tr(context, 'yourPosition')} : $_interventionLocation',
-                    style: const TextStyle(color: AppColors.muted)),
+                child: Text(
+                  '${tr(context, 'yourPosition')} : $_interventionLocation',
+                  style: const TextStyle(color: AppColors.muted),
+                ),
               ),
             TextFormField(
               controller: _address,
               validator: (v) => noGps && (v == null || v.trim().isEmpty)
-                  ? pick(context, 'Sans GPS, l\'adresse est obligatoire',
-                      'بدون GPS العنوان إلزامي')
+                  ? pick(
+                      context,
+                      'Sans GPS, l\'adresse est obligatoire',
+                      'بدون GPS العنوان إلزامي',
+                    )
                   : null,
               decoration: InputDecoration(
-                  labelText: pick(context, 'Adresse (rue, maison…)',
-                      'العنوان (الشارع، المنزل…)')),
+                labelText: pick(
+                  context,
+                  'Adresse (rue, maison…)',
+                  'العنوان (الشارع، المنزل…)',
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _landmark,
               validator: (v) => noGps && (v == null || v.trim().isEmpty)
-                  ? pick(context, 'Sans GPS, un repère est obligatoire',
-                      'بدون GPS العلامة المميزة إلزامية')
+                  ? pick(
+                      context,
+                      'Sans GPS, un repère est obligatoire',
+                      'بدون GPS العلامة المميزة إلزامية',
+                    )
                   : null,
               decoration: InputDecoration(labelText: tr(context, 'landmark')),
             ),
@@ -396,14 +504,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               RadioGroup<String>(
                 groupValue: _payment,
                 onChanged: (v) => setState(() => _payment = v ?? _payment),
-                child: Column(children: [
-                  for (final e in paymentModes.entries)
-                    RadioListTile<String>(
-                      value: e.key,
-                      activeColor: AppColors.orange,
-                      title: Text(L(context, e.value)),
-                    ),
-                ]),
+                child: Column(
+                  children: [
+                    for (final e in paymentModes.entries)
+                      RadioListTile<String>(
+                        value: e.key,
+                        activeColor: AppColors.orange,
+                        title: Text(L(context, e.value)),
+                      ),
+                  ],
+                ),
               ),
             ],
           ],
@@ -413,16 +523,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton(
-              onPressed: _sending ? null : _confirm,
-              child: _sending
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: AppColors.white))
-                  : Text(widget.quote
-                      ? tr(context, 'requestQuote')
-                      : tr(context, 'confirm'))),
+            onPressed: _sending ? null : _confirm,
+            child: _sending
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.white,
+                    ),
+                  )
+                : Text(
+                    widget.quote
+                        ? tr(context, 'requestQuote')
+                        : tr(context, 'confirm'),
+                  ),
+          ),
         ),
       ),
     );

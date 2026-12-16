@@ -1,4 +1,5 @@
 export 'safe_field.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -15,7 +16,20 @@ import 'models.dart';
 enum SendStatus { sent, queued }
 
 /// Resultat de "Je prends cette commande" (message clair, remarque 34).
-enum ClaimResult { ok, taken, denied, offline, error }
+enum ClaimResult { ok, taken, busy, denied, offline, error }
+
+/// Le paiement concerne une commande supprimee (1.6.0).
+class OrderGone implements Exception {
+  const OrderGone();
+  @override
+  String toString() =>
+      'La commande de ce paiement a été supprimée : impossible de le valider. '
+      'Refusez-le ou supprimez-le.';
+}
+
+class _Busy implements Exception {
+  const _Busy();
+}
 
 /// Acces aux commandes, paiements, depenses et photos dans Firestore.
 class OrderService {
@@ -43,8 +57,13 @@ class OrderService {
         };
 
   /// Ajoute une entree au journal de la commande (tracabilite).
-  static void _log(WriteBatch b, DocumentReference ref, String action,
-      {String? by, String? role}) {
+  static void _log(
+    WriteBatch b,
+    DocumentReference ref,
+    String action, {
+    String? by,
+    String? role,
+  }) {
     b.set(ref.collection('journal').doc(), {
       'action': action,
       'par': by ?? '',
@@ -124,15 +143,16 @@ class OrderService {
       'majLe': FieldValue.serverTimestamp(),
     });
     _log(
-        b,
-        ref,
-        byDirection
-            ? 'Commande saisie par la direction (appel téléphonique)'
-            : quote
-                ? 'Demande de devis créée'
-                : 'Commande créée',
-        by: byDirection ? 'Direction' : '${client['nom']}',
-        role: byDirection ? 'direction' : 'client');
+      b,
+      ref,
+      byDirection
+          ? 'Commande saisie par la direction (appel téléphonique)'
+          : quote
+          ? 'Demande de devis créée'
+          : 'Commande créée',
+      by: byDirection ? 'Direction' : '${client['nom']}',
+      role: byDirection ? 'direction' : 'client',
+    );
     return _await(b.commit()).then((s) => (s, numero));
   }
 
@@ -153,10 +173,12 @@ class OrderService {
   static Stream<List<Doc>> pool() => orders
       .where('equipe', isNull: true)
       .snapshots()
-      .map((s) => _sorted([
-            for (final d in s.docs)
-              if (claimableStatuses.contains(d.data()['statut'])) d
-          ], byDate: true));
+      .map(
+        (s) => _sorted([
+          for (final d in s.docs)
+            if (claimableStatuses.contains(d.data()['statut'])) d,
+        ], byDate: true),
+      );
 
   static Stream<List<Doc>> all({int limit = 1000}) => orders
       .orderBy('creeLe', descending: true)
@@ -170,16 +192,20 @@ class OrderService {
       return v is Timestamp ? v.millisecondsSinceEpoch : 1 << 62;
     }
 
-    return [...docs]..sort((a, b) =>
-        byDate ? key(a).compareTo(key(b)) : key(b).compareTo(key(a)));
+    return [...docs]..sort(
+      (a, b) => byDate ? key(a).compareTo(key(b)) : key(b).compareTo(key(a)),
+    );
   }
 
   // --------------------------------------------------- Actions equipe
 
   /// Acceptation atomique : une seule personne peut prendre la mission.
   /// Echoue si la mission n'est plus au statut "affectee" pour l'equipe.
-  static Future<bool> accept(DocumentReference<Map<String, dynamic>> ref,
-      String team, String agent) async {
+  static Future<bool> accept(
+    DocumentReference<Map<String, dynamic>> ref,
+    String team,
+    String agent,
+  ) async {
     try {
       await _db.runTransaction((tx) async {
         final snap = await tx.get(ref);
@@ -209,8 +235,11 @@ class OrderService {
 
   /// Une equipe prend une commande libre. Transaction : si deux equipes
   /// touchent en meme temps, une seule l'obtient.
-  static Future<ClaimResult> claim(DocumentReference<Map<String, dynamic>> ref,
-      String team, String agent) async {
+  static Future<ClaimResult> claim(
+    DocumentReference<Map<String, dynamic>> ref,
+    String team,
+    String agent,
+  ) async {
     try {
       await _db.runTransaction((tx) async {
         final d = (await tx.get(ref)).data();
@@ -219,6 +248,23 @@ class OrderService {
             !claimableStatuses.contains(d['statut'])) {
           throw StateError('deja prise');
         }
+        // Une mission a la fois (verifie aussi par le serveur, 1.6.0).
+        final occ = _db.collection('occupation').doc(team);
+        final last = (await tx.get(occ)).data()?['mission'];
+        if (last is String && last != ref.id) {
+          Map<String, dynamic>? m;
+          try {
+            m = (await tx.get(orders.doc(last))).data();
+          } on FirebaseException {
+            m = null; // reaffectee a une autre equipe : plus la notre
+          }
+          if (m != null &&
+              m['equipe'] == team &&
+              busyStatuses.contains(m['statut'])) {
+            throw const _Busy();
+          }
+        }
+        tx.set(occ, {'mission': ref.id, 'le': FieldValue.serverTimestamp()});
         tx.update(ref, {
           'equipe': team,
           'statut': 'acceptee',
@@ -247,6 +293,8 @@ class OrderService {
         });
       });
       return ClaimResult.ok;
+    } on _Busy {
+      return ClaimResult.busy;
     } on StateError {
       return ClaimResult.taken;
     } on FirebaseException catch (e) {
@@ -271,11 +319,13 @@ class OrderService {
   }
 
   /// Changement de statut par l'equipe (en route, arrivee, en cours, terminee).
-  static Future<void> teamStatus(DocumentReference<Map<String, dynamic>> ref,
-      {required String status,
-      required String by,
-      List<String>? agents,
-      String? observations}) {
+  static Future<void> teamStatus(
+    DocumentReference<Map<String, dynamic>> ref, {
+    required String status,
+    required String by,
+    List<String>? agents,
+    String? observations,
+  }) {
     final b = _db.batch();
     b.update(ref, {
       'statut': status,
@@ -289,32 +339,40 @@ class OrderService {
   }
 
   static Future<void> saveObservations(
-      DocumentReference<Map<String, dynamic>> ref, String text, String by) {
+    DocumentReference<Map<String, dynamic>> ref,
+    String text,
+    String by,
+  ) {
     final b = _db.batch();
-    b.update(ref,
-        {'observations': text, 'majLe': FieldValue.serverTimestamp()});
+    b.update(ref, {
+      'observations': text,
+      'majLe': FieldValue.serverTimestamp(),
+    });
     _log(b, ref, 'Observations mises à jour', by: by, role: 'equipe');
     return b.commit();
   }
 
   /// Photo facultative, compressee, stockee dans Firestore (forfait gratuit).
-  static Future<void> addPhoto(DocumentReference<Map<String, dynamic>> ref,
-          {required String kind, required String base64Jpeg, required String by}) =>
-      ref.collection('photos').add({
-        'type': kind,
-        'data': base64Jpeg,
-        'par': by,
-        'equipe': null,
-        'le': FieldValue.serverTimestamp(),
-      });
+  static Future<void> addPhoto(
+    DocumentReference<Map<String, dynamic>> ref, {
+    required String kind,
+    required String base64Jpeg,
+    required String by,
+  }) => ref.collection('photos').add({
+    'type': kind,
+    'data': base64Jpeg,
+    'par': by,
+    'equipe': null,
+    'le': FieldValue.serverTimestamp(),
+  });
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> photos(
-          DocumentReference ref) =>
-      ref.collection('photos').snapshots();
+    DocumentReference ref,
+  ) => ref.collection('photos').snapshots();
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> journal(
-          DocumentReference ref) =>
-      ref.collection('journal').orderBy('le').snapshots();
+    DocumentReference ref,
+  ) => ref.collection('journal').orderBy('le').snapshots();
 
   // ------------------------------------------------------- Paiements
 
@@ -322,10 +380,8 @@ class OrderService {
       _db.collection('paiements');
 
   /// L'agent declare un paiement recu. Il reste a valider par la direction.
-  static Stream<List<Doc>> teamPayments(String team) => payments
-      .where('equipe', isEqualTo: team)
-      .snapshots()
-      .map((s) => s.docs);
+  static Stream<List<Doc>> teamPayments(String team) =>
+      payments.where('equipe', isEqualTo: team).snapshots().map((s) => s.docs);
 
   static Stream<List<Doc>> teamExpenses(String team) => _db
       .collection('depenses')
@@ -333,13 +389,14 @@ class OrderService {
       .snapshots()
       .map((s) => s.docs);
 
-  static Future<DocumentReference<Map<String, dynamic>>> declarePayment(
-      {required Map<String, dynamic> order,
-      required String orderId,
-      required int amount,
-      required String mode,
-      required String by,
-      required String team}) {
+  static Future<DocumentReference<Map<String, dynamic>>> declarePayment({
+    required Map<String, dynamic> order,
+    required String orderId,
+    required int amount,
+    required String mode,
+    required String by,
+    required String team,
+  }) {
     return payments.add({
       'commandeId': orderId,
       'numero': order['numero'] ?? orderId,
@@ -356,15 +413,19 @@ class OrderService {
 
   /// Validation par la direction : met a jour le montant paye et le statut.
   static Future<void> validatePayment(
-      DocumentReference<Map<String, dynamic>> paymentRef, bool accept) {
+    DocumentReference<Map<String, dynamic>> paymentRef,
+    bool accept,
+  ) {
     return _db.runTransaction((tx) async {
       final p = (await tx.get(paymentRef)).data();
       if (p == null || p['statut'] != 'declare') return;
       if (accept) {
-        final oRef = orders.doc(p['commandeId'] as String);
-        final o = (await tx.get(oRef)).data() ?? {};
+        final oRef = orders.doc('${p['commandeId']}');
+        final o = (await tx.get(oRef)).data();
+        if (o == null) throw const OrderGone();
         final paid =
-            ((o['montantPaye'] as num?)?.toInt() ?? 0) + (p['montant'] as num).toInt();
+            ((o['montantPaye'] as num?)?.toInt() ?? 0) +
+            (p['montant'] as num).toInt();
         final due = o['surDevis'] == true
             ? (o['montantDevis'] as num?)?.toInt() ?? 0
             : (o['total'] as num?)?.toInt() ?? 0;
@@ -402,36 +463,48 @@ class OrderService {
     required String team,
     required String agent,
     String note = '',
-  }) =>
-      expenses.add({
-        'date': Timestamp.fromDate(date),
-        'nature': kind,
-        'montant': amount,
-        'commandeId': orderId,
-        'equipe': team,
-        'agentNom': agent,
-        'observation': note,
-        'uid': FirebaseAuth.instance.currentUser?.uid,
-        'creeLe': FieldValue.serverTimestamp(),
-      });
+  }) => expenses.add({
+    'date': Timestamp.fromDate(date),
+    'nature': kind,
+    'montant': amount,
+    'commandeId': orderId,
+    'equipe': team,
+    'agentNom': agent,
+    'observation': note,
+    'uid': FirebaseAuth.instance.currentUser?.uid,
+    'creeLe': FieldValue.serverTimestamp(),
+  });
 
   /// Heure de passage annoncee au client (facultative), ex. "14:30".
   static Future<void> setArrivalTime(
-      DocumentReference<Map<String, dynamic>> ref, String? time, String by) {
+    DocumentReference<Map<String, dynamic>> ref,
+    String? time,
+    String by,
+  ) {
     final b = _db.batch();
-    b.update(ref, {'heurePassage': time, 'majLe': FieldValue.serverTimestamp()});
-    _log(b, ref,
-        time == null ? 'Heure de passage retirée' : 'Heure de passage : $time',
-        by: by, role: 'equipe');
+    b.update(ref, {
+      'heurePassage': time,
+      'majLe': FieldValue.serverTimestamp(),
+    });
+    _log(
+      b,
+      ref,
+      time == null ? 'Heure de passage retirée' : 'Heure de passage : $time',
+      by: by,
+      role: 'equipe',
+    );
     return b.commit();
   }
 
   /// Commandes prises recemment (toutes equipes), sans donnees client.
   static Stream<List<Doc>> recentlyTaken() => _db
       .collection('prises')
-      .where('le',
-          isGreaterThan: Timestamp.fromDate(
-              DateTime.now().subtract(const Duration(hours: 24))))
+      .where(
+        'le',
+        isGreaterThan: Timestamp.fromDate(
+          DateTime.now().subtract(const Duration(hours: 24)),
+        ),
+      )
       .orderBy('le', descending: true)
       .snapshots()
       .map((s) => s.docs);
@@ -439,7 +512,9 @@ class OrderService {
   // -------------------------------------------------- Actions direction
 
   /// Supprime une commande et son historique, ses photos et sa trace.
-  static Future<void> deleteOrder(DocumentReference<Map<String, dynamic>> ref) async {
+  static Future<void> deleteOrder(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
     for (final sub in ['journal', 'photos']) {
       final docs = (await ref.collection(sub).get()).docs;
       for (var i = 0; i < docs.length; i += 400) {
@@ -467,7 +542,13 @@ class OrderService {
       n++;
       progress?.call('Commandes : $n / ${orderDocs.length}');
     }
-    for (final c in ['paiements', 'depenses', 'prises', 'positionsEquipes']) {
+    for (final c in [
+      'paiements',
+      'depenses',
+      'prises',
+      'positionsEquipes',
+      'occupation',
+    ]) {
       progress?.call(c);
       final docs = (await _db.collection(c).get()).docs;
       for (var i = 0; i < docs.length; i += 400) {
@@ -482,8 +563,11 @@ class OrderService {
     return n;
   }
 
-  static Future<void> adminUpdate(DocumentReference<Map<String, dynamic>> ref,
-      Map<String, dynamic> changes, String action) {
+  static Future<void> adminUpdate(
+    DocumentReference<Map<String, dynamic>> ref,
+    Map<String, dynamic> changes,
+    String action,
+  ) {
     final b = _db.batch();
     b.update(ref, {...changes, 'majLe': FieldValue.serverTimestamp()});
     _log(b, ref, action, by: 'Direction', role: 'direction');
@@ -492,4 +576,3 @@ class OrderService {
 }
 
 typedef Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
-

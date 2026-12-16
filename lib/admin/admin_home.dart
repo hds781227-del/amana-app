@@ -1,4 +1,5 @@
 import '../safe_field.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -35,7 +36,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     (Icons.percent, 'Commissions NADIF'),
     (Icons.people, 'Clients'),
     (Icons.groups, 'Équipes'),
-    (Icons.map, 'Carte des équipes'),
+    (Icons.map, 'Où sont les équipes'),
     (Icons.location_city, 'Quartiers'),
     (Icons.design_services, 'Autres services'),
     (Icons.restart_alt, 'Données de test'),
@@ -145,6 +146,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       body: Column(
         children: [
           const OfflineBanner(),
+          const RulesCheckBanner(direction: true),
           Expanded(
             child: ListenableBuilder(
               listenable: data,

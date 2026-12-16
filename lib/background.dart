@@ -1,11 +1,13 @@
 import 'dart:io' show Platform;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'alarm.dart';
+import 'client_watch.dart';
 import 'firebase_options.dart';
 import 'team/team_tracker.dart';
 
@@ -21,23 +23,31 @@ class BackgroundWatch {
   static Future<bool> get running async =>
       supported && await FlutterForegroundTask.isRunningService;
 
-  static Future<bool> start({required String role, String? team, bool ar = false}) async {
+  static Future<bool> start({
+    required String role,
+    String? team,
+    bool ar = false,
+  }) async {
     if (!supported) return false;
     try {
       FlutterForegroundTask.init(
         androidNotificationOptions: AndroidNotificationOptions(
           channelId: 'service_ecoute',
           channelName: 'Écoute des commandes',
-          channelDescription: 'AMANA NADIF reste à l\'écoute des nouvelles commandes',
+          channelDescription:
+              'AMANA NADIF reste à l\'écoute des nouvelles commandes',
           channelImportance: NotificationChannelImportance.LOW,
           priority: NotificationPriority.LOW,
           onlyAlertOnce: true,
         ),
         iosNotificationOptions: const IOSNotificationOptions(
-            showNotification: false, playSound: false),
+          showNotification: false,
+          playSound: false,
+        ),
         foregroundTaskOptions: ForegroundTaskOptions(
           eventAction: ForegroundTaskEventAction.repeat(
-              positionEvery.inMilliseconds),
+            positionEvery.inMilliseconds,
+          ),
           autoRunOnBoot: true,
           autoRunOnMyPackageReplaced: true,
           allowWakeLock: true,
@@ -47,10 +57,21 @@ class BackgroundWatch {
       await FlutterForegroundTask.saveData(key: 'role', value: role);
       await FlutterForegroundTask.saveData(key: 'team', value: team ?? '');
       await FlutterForegroundTask.saveData(key: 'ar', value: ar);
-      final title = ar ? 'أمانة نظيف – في انتظار الطلبات' : 'AMANA NADIF – à l\'écoute des commandes';
-      final text = ar
-          ? 'سيرن الهاتف عند وصول طلب جديد'
-          : 'Le téléphone sonnera à chaque nouvelle commande';
+      final client = role == 'client';
+      final title = client
+          ? (ar
+                ? 'أمانة نظيف – متابعة طلبك'
+                : 'AMANA NADIF – suivi de votre commande')
+          : (ar
+                ? 'أمانة نظيف – في انتظار الطلبات'
+                : 'AMANA NADIF – à l\'écoute des commandes');
+      final text = client
+          ? (ar
+                ? 'سنُعلمك عند قبول طلبك'
+                : 'Vous serez prévenu dès qu\'une équipe accepte')
+          : (ar
+                ? 'سيرن الهاتف عند وصول طلب جديد'
+                : 'Le téléphone sonnera à chaque nouvelle commande');
       final ServiceRequestResult r;
       if (await FlutterForegroundTask.isRunningService) {
         r = await FlutterForegroundTask.restartService();
@@ -63,7 +84,8 @@ class BackgroundWatch {
             if (p == LocationPermission.denied) {
               p = await Geolocator.requestPermission();
             }
-            location = p == LocationPermission.whileInUse ||
+            location =
+                p == LocationPermission.whileInUse ||
                 p == LocationPermission.always;
           } catch (_) {}
         }
@@ -103,6 +125,7 @@ void startWatchCallback() {
 class _WatchHandler extends TaskHandler {
   OrderAlarm? _alarm;
   PositionSender? _position;
+  ClientWatch? _client;
   int _tick = 0;
 
   @override
@@ -110,10 +133,12 @@ class _WatchHandler extends TaskHandler {
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(
-            options: DefaultFirebaseOptions.currentPlatform);
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
       }
-      final role = await FlutterForegroundTask.getData<String>(key: 'role') ?? '';
-      if (role != 'team' && role != 'direction') {
+      final role =
+          await FlutterForegroundTask.getData<String>(key: 'role') ?? '';
+      if (role != 'team' && role != 'direction' && role != 'client') {
         await FlutterForegroundTask.stopService();
         return;
       }
@@ -121,12 +146,34 @@ class _WatchHandler extends TaskHandler {
       final ar = await FlutterForegroundTask.getData<bool>(key: 'ar') ?? false;
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.initialize(
-          settings: const InitializationSettings(
-              android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      if (role == 'client') {
+        // Client : suivi de ses commandes, arret quand plus rien n'est en cours.
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid == null) {
+          await FlutterForegroundTask.stopService();
+          return;
+        }
+        _client = ClientWatch(
+          plugin,
+          uid: uid,
+          ar: ar,
+          onIdle: () {
+            FlutterForegroundTask.stopService();
+          },
+        )..start();
+        return;
+      }
       await OrderAlarm.createChannel(plugin);
-      _alarm = OrderAlarm(plugin,
-          role: role, team: (team ?? '').isEmpty ? null : team, ar: ar)
-        ..start(ownTimer: false);
+      _alarm = OrderAlarm(
+        plugin,
+        role: role,
+        team: (team ?? '').isEmpty ? null : team,
+        ar: ar,
+      )..start(ownTimer: false);
       if (role == 'team' && (team ?? '').isNotEmpty) {
         _position = PositionSender(team!)..start();
         await _position!.send(force: true);
@@ -148,5 +195,6 @@ class _WatchHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _alarm?.stop();
     _position?.stop();
+    _client?.stop();
   }
 }

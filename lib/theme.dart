@@ -32,11 +32,15 @@ ThemeData buildTheme() {
       labelColor: AppColors.white,
       unselectedLabelColor: Color(0xFFD6DEEA),
       labelStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-      unselectedLabelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+      ),
       indicatorColor: AppColors.orange,
       indicatorSize: TabBarIndicatorSize.tab,
       indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(color: AppColors.orange, width: 4)),
+        borderSide: BorderSide(color: AppColors.orange, width: 4),
+      ),
       dividerColor: Colors.transparent,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

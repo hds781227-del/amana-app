@@ -28,11 +28,11 @@ String normalizeName(String s) {
 Set<String> _wordRuns(String s) {
   final words = [
     for (final w in s.split(RegExp(r'[\s\-_,./]+')))
-      if (normalizeName(w).isNotEmpty) normalizeName(w)
+      if (normalizeName(w).isNotEmpty) normalizeName(w),
   ];
   return {
     for (var i = 0; i < words.length; i++)
-      for (var j = i + 1; j <= words.length; j++) words.sublist(i, j).join()
+      for (var j = i + 1; j <= words.length; j++) words.sublist(i, j).join(),
   };
 }
 
@@ -42,7 +42,8 @@ double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
   double rad(double d) => d * pi / 180;
   final dLat = rad(lat2 - lat1);
   final dLng = rad(lng2 - lng1);
-  final a = sin(dLat / 2) * sin(dLat / 2) +
+  final a =
+      sin(dLat / 2) * sin(dLat / 2) +
       cos(rad(lat1)) * cos(rad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
   return 2 * r * asin(sqrt(a));
 }
@@ -68,7 +69,11 @@ DetectedQuartier? matchQuartier({
     final p = q['position'];
     if (p is! Map || p['lat'] is! num || p['lng'] is! num) continue;
     final d = distanceMeters(
-        lat, lng, (p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+      lat,
+      lng,
+      (p['lat'] as num).toDouble(),
+      (p['lng'] as num).toDouble(),
+    );
     if (d < bestD) {
       bestD = d;
       best = q;
@@ -96,11 +101,15 @@ DetectedQuartier? matchQuartier({
 
 /// Detection complete (service de localisation gratuit du telephone).
 Future<DetectedQuartier?> detectQuartier(
-    ClientLocation loc, List<Map<String, dynamic>> quartiers) async {
+  ClientLocation loc,
+  List<Map<String, dynamic>> quartiers,
+) async {
   final names = <String>[];
   try {
-    final marks =
-        await Geocoding().placemarkFromCoordinates(loc.latitude, loc.longitude);
+    final marks = await Geocoding().placemarkFromCoordinates(
+      loc.latitude,
+      loc.longitude,
+    );
     for (final m in marks) {
       for (final v in [m.subLocality, m.name, m.thoroughfare, m.locality]) {
         if (v != null && v.trim().isNotEmpty) names.add(v.trim());
@@ -108,8 +117,9 @@ Future<DetectedQuartier?> detectQuartier(
     }
   } catch (_) {}
   return matchQuartier(
-      lat: loc.latitude,
-      lng: loc.longitude,
-      quartiers: quartiers,
-      placeNames: names);
+    lat: loc.latitude,
+    lng: loc.longitude,
+    quartiers: quartiers,
+    placeNames: names,
+  );
 }

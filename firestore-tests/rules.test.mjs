@@ -37,6 +37,15 @@ function order(id, extra = {}) {
     observations: '', langue: 'fr', creeLe: FV.serverTimestamp(), majLe: FV.serverTimestamp(), ...extra };
 }
 
+
+// Prise d'une commande libre telle que l'appli la fait (1.6.0 : avec occupation/{equipe}).
+function claimBatch(db, team, id, agent, extra = {}) {
+  const b = db.batch();
+  b.update(db.doc('commandes/' + id), { equipe: team, statut: 'acceptee', agentNom: agent, prisLibre: true, ...extra });
+  b.set(db.doc('occupation/' + team), { mission: id, le: FV.serverTimestamp() });
+  return b.commit();
+}
+
 await t('public peut lire les quartiers', assertSucceeds(anon.collection('quartiers').get()));
 await t('client ne peut pas ajouter un quartier', assertFails(client.collection('quartiers').add({ nom: 'X', ville: 'N', actif: true })));
 await t('direction ajoute un quartier', assertSucceeds(boss.collection('quartiers').add({ nom: 'X', ville: 'N', actif: true })));
@@ -132,6 +141,7 @@ await t('equipe B prend la commande libre', assertSucceeds(teamB.runTransaction(
   const s = await tx.get(teamB.doc('commandes/AN-L'));
   if (s.data().equipe !== null) throw new Error('prise');
   tx.update(teamB.doc('commandes/AN-L'), { equipe: 'B', statut: 'acceptee', agentNom: 'Brahim', prisLibre: true, accepteeLe: FV.serverTimestamp(), majLe: FV.serverTimestamp() });
+  tx.set(teamB.doc('occupation/B'), { mission: 'AN-L', le: FV.serverTimestamp() });
   tx.set(teamB.doc('commandes/AN-L/journal/jb'), { action: 'prise', par: 'Brahim', role: 'equipe', uid: 'teamB', le: FV.serverTimestamp() });
 })));
 await t('equipe A ne peut plus la prendre', assertFails(teamA.doc('commandes/AN-L').update({ equipe: 'A', statut: 'acceptee', agentNom: 'Ali' })));
@@ -154,7 +164,7 @@ c4.set(client.doc('commandes/AN-AUTO/journal/j'), { action: 'créée', par: 'Jea
 await t('client commande un lavage auto', assertSucceeds(c4.commit()));
 await t('equipe A ne prend pas l auto', assertFails(teamA.doc('commandes/AN-AUTO').update({ equipe: 'A', statut: 'acceptee', agentNom: 'Ali' })));
 await t('equipe AUTO ne prend pas le NADIF', assertFails(teamAuto.doc('commandes/AN-T').update({ equipe: 'AUTO', statut: 'acceptee', agentNom: 'Issa' })));
-await t('equipe AUTO prend l auto', assertSucceeds(teamAuto.doc('commandes/AN-AUTO').update({ equipe: 'AUTO', statut: 'acceptee', agentNom: 'Issa', prisLibre: true })));
+await t('equipe AUTO prend l auto', assertSucceeds(claimBatch(teamAuto, 'AUTO', 'AN-AUTO', 'Issa')));
 await t('direction invite un compte AUTO', assertSucceeds(boss.doc('invitationsEquipe/auto@tappaulamana.com').set({ equipe: 'AUTO' })));
 // --- Devis estime (locaux au m2)
 const c5 = client.batch();
@@ -175,6 +185,7 @@ await t('equipe A prend + trace "deja prise" (transaction)', assertSucceeds(team
   const s = await tx.get(r);
   if (s.data().equipe !== null) throw new Error('prise');
   tx.update(r, { equipe: 'A', statut: 'acceptee', agentNom: 'Ali', prisLibre: true, accepteeLe: FV.serverTimestamp(), majLe: FV.serverTimestamp() });
+  tx.set(teamA.doc('occupation/A'), { mission: 'AN-SD', le: FV.serverTimestamp() });
   tx.set(teamA.doc('prises/AN-SD'), { numero: 'AN-SD', service: 'AMANA NADIF', categorie: 'nadif', quartier: 'Moursal', equipe: 'A', agentNom: 'Ali', le: FV.serverTimestamp() });
 })));
 await t('equipe B voit "deja prise par A"', assertSucceeds(teamB.collection('prises').get()));
@@ -208,7 +219,19 @@ const c7 = client.batch();
 c7.set(client.doc('commandes/AN-ABS'), order('AN-ABS', { categorie: 'nadif', reductionPct: 0, reduction: 0, total: 120000 }));
 c7.set(client.doc('commandes/AN-ABS/journal/j'), { action: 'créée', par: 'Jean', role: 'client', uid: 'c1', le: FV.serverTimestamp() });
 await t('client commande (absent)', assertSucceeds(c7.commit()));
-await t('equipe B prend la commande', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ equipe: 'B', statut: 'acceptee', agentNom: 'Zara', prisLibre: true })));
+// 1.6.0 : une mission a la fois, verifie par le serveur.
+await t('equipe B occupee (AN-L) ne prend pas une 2e commande', assertFails(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
+await t('prise sans noter l occupation refusee', assertFails(teamB.doc('commandes/AN-ABS').update({ equipe: 'B', statut: 'acceptee', agentNom: 'Zara', prisLibre: true })));
+await t('equipe B ne fausse pas son occupation', assertFails(teamB.doc('occupation/B').set({ mission: 'AN-1', le: FV.serverTimestamp() })));
+await t('equipe A ne lit pas l occupation de B', assertFails(teamA.doc('occupation/B').get()));
+await t('equipe B lit son occupation', assertSucceeds(teamB.doc('occupation/B').get()));
+await t('equipe B termine AN-L (en route)', assertSucceeds(teamB.doc('commandes/AN-L').update({ statut: 'en_route' })));
+await t('equipe B toujours occupee en route', assertFails(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
+await t('direction cloture AN-L', assertSucceeds(boss.doc('commandes/AN-L').update({ statut: 'terminee' })));
+await t('equipe B prend la commande', assertSucceeds(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
+await t('version des regles 1.6.0 lisible', assertSucceeds(anon.doc('reglesVersion/1.6.0').get()));
+await t('ancienne version des regles refusee', assertFails(teamA.doc('reglesVersion/1.5.0').get()));
+await t('personne n ecrit la version', assertFails(boss.doc('reglesVersion/1.6.0').set({ x: 1 })));
 await t('equipe B ne declare pas absent avant d etre en route', assertFails(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
 await t('equipe B en route', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'en_route' })));
 await t('equipe B declare le client absent', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));

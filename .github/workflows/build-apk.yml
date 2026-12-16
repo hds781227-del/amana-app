@@ -24,7 +24,25 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Préparer la clé de signature
+        env:
+          KS: ${{ secrets.AMANA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::warning::Secret AMANA_KEYSTORE_BASE64 manquant : APK signé avec une clé de test (désinstallation nécessaire à chaque version)."
+            exit 0
+          fi
+          echo "$KS" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/amana-release.jks"
+          echo "AMANA_KEYSTORE_FILE=$RUNNER_TEMP/amana-release.jks" >> "$GITHUB_ENV"
       - run: flutter build apk --release
+        env:
+          AMANA_KEYSTORE_PASSWORD: ${{ secrets.AMANA_KEYSTORE_PASSWORD }}
+      - name: Vérifier la signature
+        if: env.AMANA_KEYSTORE_FILE != ''
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $APKSIGNER verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee certs.txt
+          grep -qi "54b73e461b6a0b36" certs.txt || { echo "::error::APK pas signé avec la clé AMANA"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: amana-app-apk

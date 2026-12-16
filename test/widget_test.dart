@@ -15,10 +15,14 @@ void main() {
     test('NADIF : salle a manger, matelas et canapes (prix du 12/12)', () {
       final p = {for (final s in nadifUnitServices) s.id: s.price};
       expect(p['salle'], 15000);
-      expect([p['matelas1'], p['matelas15'], p['matelas2'], p['matelas3']],
-          [7500, 10000, 15000, 20000]);
-      expect([p['canape3'], p['canape4'], p['canape5'], p['canape6']],
-          [20000, 25000, 30000, 35000]);
+      expect(
+        [p['matelas1'], p['matelas15'], p['matelas2'], p['matelas3']],
+        [7500, 10000, 15000, 20000],
+      );
+      expect(
+        [p['canape3'], p['canape4'], p['canape5'], p['canape6']],
+        [20000, 25000, 30000, 35000],
+      );
       // Canape 7 places : prix pas encore donne, donc sur devis.
       expect(p.containsKey('canape7'), isFalse);
       expect(sofaSizes.last.price, isNull);
@@ -40,42 +44,69 @@ void main() {
       expect(areaPrice(rugServices[1], 12), 18000);
     });
 
-    test('Grille auto : 11 prestations, 4 prix chacune, POLISSAGE sans Bonis', () {
-      expect(autoServices.length, 11);
-      for (final s in autoServices) {
-        expect(s.prices.length, vehicleCategories.length);
-        expect(s.name.fr.toLowerCase().contains('bon'), isFalse);
-      }
-      final pol = autoServices.firstWhere((s) => s.id == 'polissage');
-      expect(pol.name.fr, 'Polissage');
-      expect(pol.prices, [60000, 75000, 75000, 85000]);
-      final cer = autoServices.firstWhere((s) => s.id == 'polissageCeramique');
-      expect(cer.prices, [110000, 125000, 125000, 135000]);
-    });
+    test(
+      'Grille auto : 11 prestations, 4 prix chacune, POLISSAGE sans Bonis',
+      () {
+        expect(autoServices.length, 11);
+        for (final s in autoServices) {
+          expect(s.prices.length, vehicleCategories.length);
+          expect(s.name.fr.toLowerCase().contains('bon'), isFalse);
+        }
+        final pol = autoServices.firstWhere((s) => s.id == 'polissage');
+        expect(pol.name.fr, 'Polissage');
+        expect(pol.prices, [60000, 75000, 75000, 85000]);
+        final cer = autoServices.firstWhere(
+          (s) => s.id == 'polissageCeramique',
+        );
+        expect(cer.prices, [110000, 125000, 125000, 135000]);
+      },
+    );
 
     test('GPS : tarifs et forfait data hors montant', () {
-      expect(gpsServices.map((s) => s.price),
-          [100000, 50000, 75000, 300000, 25000]);
+      expect(gpsServices.map((s) => s.price), [
+        100000,
+        50000,
+        75000,
+        300000,
+        25000,
+      ]);
       expect(gpsMonthlyDataPlan, 2000);
     });
   });
 
   group('Reduction AUTO DETAILING', () {
-    test('bareme du 12/12 : rien a 1-2, 6 % a 3, 10 % a 4, 15 % a 5 et plus', () {
-      expect([1, 2, 3, 4, 5, 7].map(autoDiscountPercent), [0, 0, 6, 10, 15, 15]);
-    });
+    test(
+      'bareme du 12/12 : rien a 1-2, 6 % a 3, 10 % a 4, 15 % a 5 et plus',
+      () {
+        expect([1, 2, 3, 4, 5, 7].map(autoDiscountPercent), [
+          0,
+          0,
+          6,
+          10,
+          15,
+          15,
+        ]);
+      },
+    );
 
-    test('exemple : complet + plastification complete + polissage, berline', () {
-      final lines = [
-        for (final id in ['complet', 'plastComplete', 'polissage'])
-          OrderLine(id, 1, autoServices.firstWhere((s) => s.id == id).prices[0])
-      ];
-      final p = Pricing.of(Category.auto, lines);
-      expect(p.subtotal, 60000 + 50000 + 60000);
-      expect(p.discountPercent, 6);
-      expect(p.discount, 10200);
-      expect(p.total, 159800);
-    });
+    test(
+      'exemple : complet + plastification complete + polissage, berline',
+      () {
+        final lines = [
+          for (final id in ['complet', 'plastComplete', 'polissage'])
+            OrderLine(
+              id,
+              1,
+              autoServices.firstWhere((s) => s.id == id).prices[0],
+            ),
+        ];
+        final p = Pricing.of(Category.auto, lines);
+        expect(p.subtotal, 60000 + 50000 + 60000);
+        expect(p.discountPercent, 6);
+        expect(p.discount, 10200);
+        expect(p.total, 159800);
+      },
+    );
 
     test('aucune reduction hors AUTO DETAILING', () {
       final lines = [
@@ -89,16 +120,19 @@ void main() {
   });
 
   group('Commissions AMANA NADIF', () {
-    Map<String, dynamic> order(int total, String day,
-            {String cat = 'nadif', String statut = 'terminee'}) =>
-        {
-          'categorie': cat,
-          'statut': statut,
-          'total': total,
-          'equipe': 'A',
-          'termineeLe': DateTime.parse('${day}T15:00:00'),
-          'agentsIntervenants': ['Moussa', 'Ali'],
-        };
+    Map<String, dynamic> order(
+      int total,
+      String day, {
+      String cat = 'nadif',
+      String statut = 'terminee',
+    }) => {
+      'categorie': cat,
+      'statut': statut,
+      'total': total,
+      'equipe': 'A',
+      'termineeLe': DateTime.parse('${day}T15:00:00'),
+      'agentsIntervenants': ['Moussa', 'Ali'],
+    };
 
     test('exemple du cahier des charges : 5 x 25 000 dans la journee', () {
       final pay = nadifPay(List.generate(5, (_) => order(25000, '2026-12-11')));
@@ -129,11 +163,14 @@ void main() {
       expect(pay, isEmpty);
     });
 
-    test('un meme agent saisi deux fois sur une prestation compte une fois', () {
-      final o = order(25000, '2026-12-11')
-        ..['agentsIntervenants'] = ['Moussa', ' moussa '];
-      expect(nadifPay([o])['moussa']!.commission, 1500);
-    });
+    test(
+      'un meme agent saisi deux fois sur une prestation compte une fois',
+      () {
+        final o = order(25000, '2026-12-11')
+          ..['agentsIntervenants'] = ['Moussa', ' moussa '];
+        expect(nadifPay([o])['moussa']!.commission, 1500);
+      },
+    );
 
     test('commission calculee sur le montant du devis', () {
       final o = order(0, '2026-12-11')
@@ -145,23 +182,27 @@ void main() {
 
   group('Tableau de bord et planning', () {
     test('restant = facture - commissions - pauses - depenses', () {
-      final s = summarize(orders: [
-        {
-          'categorie': 'nadif',
-          'statut': 'terminee',
-          'total': 25000,
-          'montantPaye': 25000,
-          'equipe': 'A',
-          'termineeLe': DateTime(2026, 12, 11, 15),
-          'agentsIntervenants': ['Moussa', 'Ali'],
-        },
-        {'categorie': 'auto', 'statut': 'annulee', 'total': 60000},
-      ], payments: [
-        {'statut': 'declare', 'montant': 5000},
-        {'statut': 'valide', 'montant': 25000},
-      ], expenses: [
-        {'montant': 2000}
-      ]);
+      final s = summarize(
+        orders: [
+          {
+            'categorie': 'nadif',
+            'statut': 'terminee',
+            'total': 25000,
+            'montantPaye': 25000,
+            'equipe': 'A',
+            'termineeLe': DateTime(2026, 12, 11, 15),
+            'agentsIntervenants': ['Moussa', 'Ali'],
+          },
+          {'categorie': 'auto', 'statut': 'annulee', 'total': 60000},
+        ],
+        payments: [
+          {'statut': 'declare', 'montant': 5000},
+          {'statut': 'valide', 'montant': 25000},
+        ],
+        expenses: [
+          {'montant': 2000},
+        ],
+      );
       expect(s.billed, 25000);
       expect(s.collected, 25000);
       expect(s.pendingPaymentsCount, 1);
@@ -184,22 +225,33 @@ void main() {
           'id': 'x',
           'equipe': 'A',
           'statut': 'affectee',
-          'dateIntervention': DateTime(2026, 12, 12, 9)
+          'dateIntervention': DateTime(2026, 12, 12, 9),
         },
       ];
       expect(
-          bookingConflicts(
-                  orders: orders, team: 'A', when: DateTime(2026, 12, 12, 10))
-              .length,
-          1);
+        bookingConflicts(
+          orders: orders,
+          team: 'A',
+          when: DateTime(2026, 12, 12, 10),
+        ).length,
+        1,
+      );
       expect(
-          bookingConflicts(
-                  orders: orders, team: 'B', when: DateTime(2026, 12, 12, 10)),
-          isEmpty);
+        bookingConflicts(
+          orders: orders,
+          team: 'B',
+          when: DateTime(2026, 12, 12, 10),
+        ),
+        isEmpty,
+      );
       expect(
-          bookingConflicts(
-                  orders: orders, team: 'A', when: DateTime(2026, 12, 12, 11)),
-          isEmpty);
+        bookingConflicts(
+          orders: orders,
+          team: 'A',
+          when: DateTime(2026, 12, 12, 11),
+        ),
+        isEmpty,
+      );
     });
 
     test('numero de commande lisible', () {
@@ -210,18 +262,30 @@ void main() {
   group('Periodes', () {
     test('mois passe et annee passee', () {
       final now = DateTime(2026, 1, 15);
-      expect(periodBounds('mois_passe', now),
-          (DateTime(2025, 12), DateTime(2026, 1)));
-      expect(periodBounds('annee_passee', now),
-          (DateTime(2025), DateTime(2026)));
+      expect(periodBounds('mois_passe', now), (
+        DateTime(2025, 12),
+        DateTime(2026, 1),
+      ));
+      expect(periodBounds('annee_passee', now), (
+        DateTime(2025),
+        DateTime(2026),
+      ));
       expect(periodBounds('semaine_a_venir', now).$2, DateTime(2026, 1, 22));
     });
   });
 
   group('Quartier detecte', () {
     final qs = [
-      {'id': 'q1', 'nom': 'Gassi', 'position': {'lat': 12.08, 'lng': 15.07}},
-      {'id': 'q2', 'nom': 'Ardep-Djoumal', 'position': {'lat': 12.115, 'lng': 15.045}},
+      {
+        'id': 'q1',
+        'nom': 'Gassi',
+        'position': {'lat': 12.08, 'lng': 15.07},
+      },
+      {
+        'id': 'q2',
+        'nom': 'Ardep-Djoumal',
+        'position': {'lat': 12.115, 'lng': 15.045},
+      },
       {'id': 'q3', 'nom': 'Moursal'},
     ];
     test('point GPS le plus proche a moins de 2,5 km', () {
@@ -230,7 +294,11 @@ void main() {
     });
     test('trop loin de tout point : nom du service de localisation', () {
       final d = matchQuartier(
-          lat: 12.30, lng: 15.30, quartiers: qs, placeNames: ['Quartier Moursal']);
+        lat: 12.30,
+        lng: 15.30,
+        quartiers: qs,
+        placeNames: ['Quartier Moursal'],
+      );
       expect(d?.id, 'q3');
     });
     test('accents et tirets ignores', () {
@@ -239,8 +307,19 @@ void main() {
     });
     test('pas de correspondance approximative (14/12)', () {
       // "Mour" ou un nom qui contient seulement une partie : rien.
-      expect(matchQuartier(lat: 0, lng: 0, quartiers: qs, placeNames: ['Mour']), isNull);
-      expect(matchQuartier(lat: 0, lng: 0, quartiers: qs, placeNames: ['Moursalville']), isNull);
+      expect(
+        matchQuartier(lat: 0, lng: 0, quartiers: qs, placeNames: ['Mour']),
+        isNull,
+      );
+      expect(
+        matchQuartier(
+          lat: 0,
+          lng: 0,
+          quartiers: qs,
+          placeNames: ['Moursalville'],
+        ),
+        isNull,
+      );
     });
     test('rien de reconnu', () {
       expect(matchQuartier(lat: 0, lng: 0, quartiers: qs), isNull);

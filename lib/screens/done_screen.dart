@@ -20,16 +20,21 @@ class DoneScreen extends StatelessWidget {
             children: [
               const Icon(Icons.check_circle, color: AppColors.orange, size: 80),
               const SizedBox(height: 20),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy)),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
               const SizedBox(height: 10),
-              Text(body,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: AppColors.muted)),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, color: AppColors.muted),
+              ),
               const SizedBox(height: 32),
               ElevatedButton(
                 onPressed: () =>

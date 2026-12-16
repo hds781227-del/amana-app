@@ -32,18 +32,43 @@ void main() {
       final board = TeamBoard.of(
         team: 'D',
         poolOrders: [
-          {'id': 'L1', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'nadif'},
-          {'id': 'L2', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'auto'},
+          {
+            'id': 'L1',
+            'equipe': null,
+            'statut': 'nouvelle',
+            'categorie': 'nadif',
+          },
+          {
+            'id': 'L2',
+            'equipe': null,
+            'statut': 'nouvelle',
+            'categorie': 'auto',
+          },
         ],
         teamOrders: [
-          {'id': 'M1', 'equipe': 'D', 'statut': 'en_route', 'categorie': 'nadif'},
+          {
+            'id': 'M1',
+            'equipe': 'D',
+            'statut': 'en_route',
+            'categorie': 'nadif',
+          },
           {'id': 'M2', 'equipe': 'D', 'statut': 'acceptee'},
-          {'id': 'M3', 'equipe': 'D', 'statut': 'terminee', 'categorie': 'nadif'},
+          {
+            'id': 'M3',
+            'equipe': 'D',
+            'statut': 'terminee',
+            'categorie': 'nadif',
+          },
         ],
       );
       expect(board.pool.map((o) => o['id']), ['L1']); // D ne prend pas l'auto
-      expect(board.active.map((o) => o['id']), ['M1', 'M2']); // en route d'abord
-      expect(board.past((_) => true).map((o) => o['id']), ['M3']); // sans date : pas de plantage
+      expect(board.active.map((o) => o['id']), [
+        'M1',
+        'M2',
+      ]); // en route d'abord
+      expect(board.past((_) => true).map((o) => o['id']), [
+        'M3',
+      ]); // sans date : pas de plantage
     });
   });
 
@@ -51,14 +76,38 @@ void main() {
     final day1 = DateTime(2026, 12, 14, 11);
     final day2 = DateTime(2026, 12, 15, 9);
     final orders = [
-      {'categorie': 'nadif', 'statut': 'terminee', 'total': 20000, 'termineeLe': day1,
-        'agentsIntervenants': ['Ali', 'Moussa'], 'equipe': 'D'},
-      {'categorie': 'nadif', 'statut': 'terminee', 'total': 10000, 'termineeLe': day1,
-        'agentsIntervenants': ['Ali'], 'equipe': 'D'},
-      {'categorie': 'nadif', 'statut': 'terminee', 'total': 50000, 'termineeLe': day2,
-        'agentsIntervenants': ['Ali'], 'equipe': 'D'},
-      {'categorie': 'auto', 'statut': 'terminee', 'total': 90000, 'termineeLe': day2,
-        'agentsIntervenants': ['Ali'], 'equipe': 'D'},
+      {
+        'categorie': 'nadif',
+        'statut': 'terminee',
+        'total': 20000,
+        'termineeLe': day1,
+        'agentsIntervenants': ['Ali', 'Moussa'],
+        'equipe': 'D',
+      },
+      {
+        'categorie': 'nadif',
+        'statut': 'terminee',
+        'total': 10000,
+        'termineeLe': day1,
+        'agentsIntervenants': ['Ali'],
+        'equipe': 'D',
+      },
+      {
+        'categorie': 'nadif',
+        'statut': 'terminee',
+        'total': 50000,
+        'termineeLe': day2,
+        'agentsIntervenants': ['Ali'],
+        'equipe': 'D',
+      },
+      {
+        'categorie': 'auto',
+        'statut': 'terminee',
+        'total': 90000,
+        'termineeLe': day2,
+        'agentsIntervenants': ['Ali'],
+        'equipe': 'D',
+      },
     ];
     final days = payByDay(orders, (_) => true);
     expect(days.map((d) => d.day), ['2026-12-15', '2026-12-14']);
@@ -75,17 +124,48 @@ void main() {
     final recent = Timestamp.fromDate(now.subtract(const Duration(minutes: 5)));
     final old = Timestamp.fromDate(now.subtract(const Duration(days: 3)));
     final pool = [
-      {'id': 'N1', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'nadif', 'creeLe': recent},
-      {'id': 'N2', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'auto', 'creeLe': recent},
-      {'id': 'N3', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'nadif', 'creeLe': old},
+      {
+        'id': 'N1',
+        'equipe': null,
+        'statut': 'nouvelle',
+        'categorie': 'nadif',
+        'creeLe': recent,
+      },
+      {
+        'id': 'N2',
+        'equipe': null,
+        'statut': 'nouvelle',
+        'categorie': 'auto',
+        'creeLe': recent,
+      },
+      {
+        'id': 'N3',
+        'equipe': null,
+        'statut': 'nouvelle',
+        'categorie': 'nadif',
+        'creeLe': old,
+      },
       {'id': 'N4', 'equipe': null, 'statut': 'nouvelle', 'categorie': 'gps'},
     ];
-    test('equipe A : NADIF et autres recents, pas l auto ni les vieux essais', () {
-      final p = OrderAlarm.pending(role: 'team', team: 'A', pool: pool, now: now);
-      expect(p.map((o) => o['id']), ['N1', 'N4']);
-    });
+    test(
+      'equipe A : NADIF et autres recents, pas l auto ni les vieux essais',
+      () {
+        final p = OrderAlarm.pending(
+          role: 'team',
+          team: 'A',
+          pool: pool,
+          now: now,
+        );
+        expect(p.map((o) => o['id']), ['N1', 'N4']);
+      },
+    );
     test('equipe AUTO : seulement l auto', () {
-      final p = OrderAlarm.pending(role: 'team', team: 'AUTO', pool: pool, now: now);
+      final p = OrderAlarm.pending(
+        role: 'team',
+        team: 'AUTO',
+        pool: pool,
+        now: now,
+      );
       expect(p.map((o) => o['id']), ['N2']);
     });
     test('direction : toutes les commandes recentes non prises', () {
@@ -98,7 +178,12 @@ void main() {
         {'id': 'M2', 'equipe': 'A', 'statut': 'acceptee', 'creeLe': recent},
       ];
       final p = OrderAlarm.pending(
-          role: 'team', team: 'A', pool: const [], assigned: assigned, now: now);
+        role: 'team',
+        team: 'A',
+        pool: const [],
+        assigned: assigned,
+        now: now,
+      );
       expect(p.map((o) => o['id']), ['M1']);
     });
   });
@@ -116,32 +201,52 @@ void main() {
   test('Pas de conflit d horaire sans heure fixee', () {
     final day = DateTime(2026, 12, 15);
     final c = bookingConflicts(
-        orders: [
-          {'id': 'X', 'equipe': 'A', 'statut': 'acceptee', 'dateIntervention': day},
-        ],
-        team: 'A',
-        when: day);
+      orders: [
+        {
+          'id': 'X',
+          'equipe': 'A',
+          'statut': 'acceptee',
+          'dateIntervention': day,
+        },
+      ],
+      team: 'A',
+      when: day,
+    );
     expect(c, isEmpty);
   });
 
   group('Planning du jour (document de la direction, 14/12)', () {
     final day = DateTime(2026, 12, 15);
-    Map<String, dynamic> o(String id, String? h, {String team = 'A', String st = 'acceptee', List? prev}) => {
-          'id': id, 'nom': 'Client $id', 'equipe': team, 'statut': st,
-          'heurePassage': h, 'dateIntervention': day,
-          'equipesPrecedentes': ?prev,
-        };
+    Map<String, dynamic> o(
+      String id,
+      String? h, {
+      String team = 'A',
+      String st = 'acceptee',
+      List? prev,
+    }) => {
+      'id': id,
+      'nom': 'Client $id',
+      'equipe': team,
+      'statut': st,
+      'heurePassage': h,
+      'dateIntervention': day,
+      'equipesPrecedentes': ?prev,
+    };
     test('chaque commande dans son creneau, puis la reserve', () {
-      final rows = teamDayPlan([
-        o('X1', '10:30'),
-        o('X2', '08:15'),
-        o('X3', null),
-        o('X4', '15:30'),
-        o('X5', '10:45'), // creneau 2 deja pris -> premier libre
-        o('X6', null),
-        o('X7', null), // 7e : ligne de reserve en plus
-        o('B1', '08:00', team: 'B'),
-      ], 'A', day);
+      final rows = teamDayPlan(
+        [
+          o('X1', '10:30'),
+          o('X2', '08:15'),
+          o('X3', null),
+          o('X4', '15:30'),
+          o('X5', '10:45'), // creneau 2 deja pris -> premier libre
+          o('X6', null),
+          o('X7', null), // 7e : ligne de reserve en plus
+          o('B1', '08:00', team: 'B'),
+        ],
+        'A',
+        day,
+      );
       final ids = [for (final r in rows) r.order?['id']];
       expect(ids.take(4), ['X2', 'X1', 'X5', 'X4']);
       expect(rows[4].label, 'R');
@@ -158,7 +263,13 @@ void main() {
       expect(planStatus(o('X', null, st: 'en_route')), 'En cours');
       expect(planStatus(o('X', null, st: 'absent')), 'Absent');
       expect(planStatus(o('X', null, st: 'affectee')), 'En attente');
-      expect(planStatus(o('X', null, team: 'C', prev: ['A']), forTeam: 'A'), 'Remplacé');
+      expect(
+        planStatus(
+          o('X', null, team: 'C', prev: ['A']),
+          forTeam: 'A',
+        ),
+        'Remplacé',
+      );
     });
   });
 }

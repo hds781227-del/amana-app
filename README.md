@@ -13,7 +13,7 @@ et décisions de la direction du 11/12.
 | Direction | Compte e-mail + mot de passe avec un document `admins/{uid}` | Tout |
 
 Les droits sont contrôlés côté serveur par `firestore.rules` (cacher un bouton
-ne suffit pas). Les règles sont testées dans `firestore-tests/` (126 cas).
+ne suffit pas). Les règles sont testées dans `firestore-tests/` (137 cas).
 
 ## Catégories et calculs
 
@@ -60,3 +60,12 @@ testés dans `test/widget_test.dart`.
   artefact `amana-app-apk`).
 - iPhone : nécessite un Mac avec Xcode et un compte Apple Developer.
 - Tests : `flutter test` ; règles : `cd firestore-tests && npm i && npm test`.
+
+## Signature de l'APK (1.6.0)
+
+L'APK de release est signé avec la clé fixe d'ETS TAP-PAUL AMANA, fournie à
+GitHub Actions par deux secrets du dépôt : `AMANA_KEYSTORE_BASE64` (le fichier
+`.jks` en base64) et `AMANA_KEYSTORE_PASSWORD` (alias `amana`). Ni la clé ni le
+mot de passe ne sont dans le code. Sans ces secrets, la construction utilise
+une clé de test et affiche un avertissement. Empreinte SHA-256 attendue :
+`54:B7:3E:46:1B:6A:0B:36:FA:B1:D1:FD:11:C4:40:D0:FC:8B:3C:0B:DF:45:29:B2:59:03:F4:8C:1D:CE:B6:5C`.

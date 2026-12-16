@@ -54,7 +54,9 @@ Map<String, AgentPay> nadifPay(Iterable<Map<String, dynamic>> orders) {
       final key = agentKey(name);
       if (key.isEmpty || !seen.add(key)) continue; // pas deux fois le meme
       final a = out.putIfAbsent(
-          key, () => AgentPay(name.trim(), (o['equipe'] ?? '').toString()));
+        key,
+        () => AgentPay(name.trim(), (o['equipe'] ?? '').toString()),
+      );
       a.prestations++;
       a.commission += nadifCommission(amount);
       a.days.add(dayKey(day));
@@ -94,7 +96,9 @@ Summary summarize({
     final team = (o['equipe'] ?? '').toString();
     if (team.isNotEmpty) {
       final t = s.byTeam.putIfAbsent(
-          team, () => {'missions': 0, 'terminee': 0, 'annulee': 0});
+        team,
+        () => {'missions': 0, 'terminee': 0, 'annulee': 0},
+      );
       t['missions'] = t['missions']! + 1;
       if (st == 'terminee' || st == 'annulee') t[st] = t[st]! + 1;
     }
@@ -138,7 +142,7 @@ List<Map<String, dynamic>> bookingConflicts({
           _hasHour(asDate(o['dateIntervention'])) &&
           _hasHour(when) &&
           asDate(o['dateIntervention'])!.difference(when).abs() < bookingWindow)
-        o
+        o,
   ];
 }
 
@@ -146,8 +150,12 @@ List<Map<String, dynamic>> bookingConflicts({
 bool _hasHour(DateTime? d) => d != null && (d.hour != 0 || d.minute != 0);
 
 /// Bornes de periode pour les filtres du tableau de bord.
-(DateTime, DateTime) periodBounds(String period, DateTime now,
-    [DateTime? from, DateTime? to]) {
+(DateTime, DateTime) periodBounds(
+  String period,
+  DateTime now, [
+  DateTime? from,
+  DateTime? to,
+]) {
   final today = DateTime(now.year, now.month, now.day);
   switch (period) {
     case 'jour':
@@ -168,7 +176,9 @@ bool _hasHour(DateTime? d) => d != null && (d.hour != 0 || d.minute != 0);
     default:
       final f = from ?? today;
       final t = to ?? today;
-      return (DateTime(f.year, f.month, f.day),
-          DateTime(t.year, t.month, t.day).add(const Duration(days: 1)));
+      return (
+        DateTime(f.year, f.month, f.day),
+        DateTime(t.year, t.month, t.day).add(const Duration(days: 1)),
+      );
   }
 }

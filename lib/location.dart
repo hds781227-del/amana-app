@@ -38,8 +38,9 @@ Future<ClientLocation?> detectLocation({bool ask = true}) async {
     try {
       final p = await Geolocator.getCurrentPosition(
         locationSettings: LocationSettings(
-            accuracy: LocationAccuracy.best,
-            timeLimit: end.difference(DateTime.now())),
+          accuracy: LocationAccuracy.best,
+          timeLimit: end.difference(DateTime.now()),
+        ),
       );
       if (best == null || p.accuracy < best.accuracy) best = p;
       if (p.accuracy <= 25) break;

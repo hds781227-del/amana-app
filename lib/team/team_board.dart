@@ -20,12 +20,12 @@ class TeamBoard {
         if (o['equipe'] == null &&
             claimableStatuses.contains(o['statut']) &&
             teamHandles(team, o['categorie']))
-          o
+          o,
     ];
     final all = teamOrders.toList();
     final active = [
       for (final o in all)
-        if (activeStatuses.contains(o['statut'])) o
+        if (activeStatuses.contains(o['statut'])) o,
     ]..sort((a, b) => _rank(a).compareTo(_rank(b)));
     return TeamBoard._(pool, active, all);
   }
@@ -33,23 +33,25 @@ class TeamBoard {
   /// Mission en cours d'abord (sur le terrain), puis acceptees, puis
   /// affectees en attente d'acceptation.
   static int _rank(Map<String, dynamic> o) => switch (o['statut']) {
-        'en_cours' => 0,
-        'arrivee' => 1,
-        'en_route' => 2,
-        'acceptee' => 3,
-        _ => 4,
-      };
+    'en_cours' => 0,
+    'arrivee' => 1,
+    'en_route' => 2,
+    'acceptee' => 3,
+    _ => 4,
+  };
 
   /// Missions terminees ou annulees dans la periode (date de fin, sinon
   /// date prevue, sinon date de creation).
   List<Map<String, dynamic>> past(bool Function(DateTime?) inPeriod) => [
-        for (final o in all.reversed)
-          if (!activeStatuses.contains(o['statut']) &&
-              inPeriod(asDate(o['termineeLe']) ??
-                  asDate(o['dateIntervention']) ??
-                  asDate(o['creeLe'])))
-            o
-      ];
+    for (final o in all.reversed)
+      if (!activeStatuses.contains(o['statut']) &&
+          inPeriod(
+            asDate(o['termineeLe']) ??
+                asDate(o['dateIntervention']) ??
+                asDate(o['creeLe']),
+          ))
+        o,
+  ];
 }
 
 /// Gains d'une journee : par agent (commission 6 % NADIF + pause 500 FCFA).
@@ -62,8 +64,10 @@ class DayPay {
 
 /// Commissions jour par jour (le plus recent d'abord) pour les missions
 /// AMANA NADIF terminees de l'equipe dans la periode.
-List<DayPay> payByDay(Iterable<Map<String, dynamic>> orders,
-    bool Function(DateTime?) inPeriod) {
+List<DayPay> payByDay(
+  Iterable<Map<String, dynamic>> orders,
+  bool Function(DateTime?) inPeriod,
+) {
   final byDay = <String, List<Map<String, dynamic>>>{};
   for (final o in orders) {
     final d = asDate(o['termineeLe']) ?? asDate(o['dateIntervention']);
@@ -72,7 +76,7 @@ List<DayPay> payByDay(Iterable<Map<String, dynamic>> orders,
   }
   final out = [
     for (final e in byDay.entries)
-      if (nadifPay(e.value).isNotEmpty) DayPay(e.key, nadifPay(e.value))
+      if (nadifPay(e.value).isNotEmpty) DayPay(e.key, nadifPay(e.value)),
   ]..sort((a, b) => b.day.compareTo(a.day));
   return out;
 }

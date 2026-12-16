@@ -27,11 +27,14 @@ class _LanguageScreenState extends State<LanguageScreen> {
             children: [
               Image.asset('assets/logo.png', height: 110),
               const SizedBox(height: 40),
-              Text(isAr ? 'مرحبًا' : 'Bienvenue',
-                  style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy)),
+              Text(
+                isAr ? 'مرحبًا' : 'Bienvenue',
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
                 isAr
@@ -54,7 +57,8 @@ class _LanguageScreenState extends State<LanguageScreen> {
               const Spacer(),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.navy),
+                  backgroundColor: AppColors.navy,
+                ),
                 onPressed: () => AppScope.of(context).setLanguage(_selected),
                 child: Text(isAr ? 'متابعة' : 'Continuer'),
               ),
@@ -70,8 +74,11 @@ class _LanguageTile extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const _LanguageTile(
-      {required this.label, required this.selected, required this.onTap});
+  const _LanguageTile({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +87,9 @@ class _LanguageTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-            color: selected ? AppColors.orange : AppColors.border, width: 2),
+          color: selected ? AppColors.orange : AppColors.border,
+          width: 2,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -92,16 +101,19 @@ class _LanguageTile extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                    child: Text(label,
-                        style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy))),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
                 Icon(
-                    selected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: selected ? AppColors.orange : AppColors.border),
+                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: selected ? AppColors.orange : AppColors.border,
+                ),
               ],
             ),
           ),

@@ -46,32 +46,71 @@ class SizeOption {
 }
 
 const sofaSizes = [
-  SizeOption('canape3', Label('Nettoyage salon 3 pièces', 'تنظيف صالون 3 قطع'), 20000),
-  SizeOption('canape4', Label('Nettoyage salon 4 pièces', 'تنظيف صالون 4 قطع'), 25000,
-      Label('2 grands + 2 petits', 'قطعتان كبيرتان + قطعتان صغيرتان')),
-  SizeOption('canape5', Label('Nettoyage salon 5 pièces', 'تنظيف صالون 5 قطع'), 30000,
-      Label('2 grands + 3 petits', 'قطعتان كبيرتان + 3 صغيرة')),
-  SizeOption('canape6', Label('Nettoyage salon 6 pièces', 'تنظيف صالون 6 قطع'), 35000,
-      Label('3 grands + 3 petits', '3 كبيرة + 3 صغيرة')),
-  SizeOption('canape7', Label('Nettoyage salon 7 pièces', 'تنظيف صالون 7 قطع'), null),
+  SizeOption(
+    'canape3',
+    Label('Nettoyage salon 3 pièces', 'تنظيف صالون 3 قطع'),
+    20000,
+  ),
+  SizeOption(
+    'canape4',
+    Label('Nettoyage salon 4 pièces', 'تنظيف صالون 4 قطع'),
+    25000,
+    Label('2 grands + 2 petits', 'قطعتان كبيرتان + قطعتان صغيرتان'),
+  ),
+  SizeOption(
+    'canape5',
+    Label('Nettoyage salon 5 pièces', 'تنظيف صالون 5 قطع'),
+    30000,
+    Label('2 grands + 3 petits', 'قطعتان كبيرتان + 3 صغيرة'),
+  ),
+  SizeOption(
+    'canape6',
+    Label('Nettoyage salon 6 pièces', 'تنظيف صالون 6 قطع'),
+    35000,
+    Label('3 grands + 3 petits', '3 كبيرة + 3 صغيرة'),
+  ),
+  SizeOption(
+    'canape7',
+    Label('Nettoyage salon 7 pièces', 'تنظيف صالون 7 قطع'),
+    null,
+  ),
 ];
 
 const mattressSizes = [
-  SizeOption('matelas1', Label('Nettoyage matelas 1 place', 'تنظيف مرتبة شخص واحد'), 7500),
-  SizeOption('matelas15', Label('Nettoyage matelas 1,5 place', 'تنظيف مرتبة شخص ونصف'), 10000),
-  SizeOption('matelas2', Label('Nettoyage matelas 2 places', 'تنظيف مرتبة شخصين'), 15000),
-  SizeOption('matelas3', Label('Nettoyage matelas 3 places', 'تنظيف مرتبة 3 أشخاص'), 20000),
+  SizeOption(
+    'matelas1',
+    Label('Nettoyage matelas 1 place', 'تنظيف مرتبة شخص واحد'),
+    7500,
+  ),
+  SizeOption(
+    'matelas15',
+    Label('Nettoyage matelas 1,5 place', 'تنظيف مرتبة شخص ونصف'),
+    10000,
+  ),
+  SizeOption(
+    'matelas2',
+    Label('Nettoyage matelas 2 places', 'تنظيف مرتبة شخصين'),
+    15000,
+  ),
+  SizeOption(
+    'matelas3',
+    Label('Nettoyage matelas 3 places', 'تنظيف مرتبة 3 أشخاص'),
+    20000,
+  ),
 ];
 
-const diningService =
-    UnitService('salle', Label('Nettoyage salle à manger', 'تنظيف طاولة الطعام'), 15000);
+const diningService = UnitService(
+  'salle',
+  Label('Nettoyage salle à manger', 'تنظيف طاولة الطعام'),
+  15000,
+);
 
 /// Toutes les prestations NADIF a prix fixe (pour les controles).
 List<UnitService> get nadifUnitServices => [
-      for (final o in [...sofaSizes, ...mattressSizes])
-        if (o.price != null) UnitService(o.id, o.name, o.price!),
-      diningService,
-    ];
+  for (final o in [...sofaSizes, ...mattressSizes])
+    if (o.price != null) UnitService(o.id, o.name, o.price!),
+  diningService,
+];
 
 class AreaService {
   final String id;
@@ -81,8 +120,16 @@ class AreaService {
 }
 
 const rugServices = [
-  AreaService('tapisLeger', Label('Nettoyage tapis léger', 'تنظيف سجاد خفيف'), 1000),
-  AreaService('moquetteLourde', Label('Nettoyage tapis moquette lourde', 'تنظيف موكيت ثقيل'), 1500),
+  AreaService(
+    'tapisLeger',
+    Label('Nettoyage tapis léger', 'تنظيف سجاد خفيف'),
+    1000,
+  ),
+  AreaService(
+    'moquetteLourde',
+    Label('Nettoyage tapis moquette lourde', 'تنظيف موكيت ثقيل'),
+    1500,
+  ),
 ];
 
 int areaPrice(AreaService s, double m2) => (m2 * s.pricePerM2).round();
@@ -108,16 +155,27 @@ class PremisesType {
 
 const premisesTypes = [
   PremisesType('bureau', Label('Bureau simple', 'مكتب بسيط')),
-  PremisesType('bureauDouche',
-      Label('Bureau avec douche interne', 'مكتب مع حمام داخلي')),
-  PremisesType('grandBureau',
-      Label('Grand bureau / open space', 'مكتب كبير / مساحة مفتوحة')),
-  PremisesType('restaurant', Label('Restaurant', 'مطعم'),
-      Label('Le restaurant a-t-il des vitres ?', 'هل في المطعم واجهات زجاجية؟')),
-  PremisesType('conference',
-      Label('Salle de conférence / réunion', 'قاعة مؤتمرات / اجتماعات'),
-      Label('Y a-t-il des chaises en mousse ou des canapés ?',
-          'هل توجد كراسي إسفنجية أو كنب؟')),
+  PremisesType(
+    'bureauDouche',
+    Label('Bureau avec douche interne', 'مكتب مع حمام داخلي'),
+  ),
+  PremisesType(
+    'grandBureau',
+    Label('Grand bureau / open space', 'مكتب كبير / مساحة مفتوحة'),
+  ),
+  PremisesType(
+    'restaurant',
+    Label('Restaurant', 'مطعم'),
+    Label('Le restaurant a-t-il des vitres ?', 'هل في المطعم واجهات زجاجية؟'),
+  ),
+  PremisesType(
+    'conference',
+    Label('Salle de conférence / réunion', 'قاعة مؤتمرات / اجتماعات'),
+    Label(
+      'Y a-t-il des chaises en mousse ou des canapés ?',
+      'هل توجد كراسي إسفنجية أو كنب؟',
+    ),
+  ),
   PremisesType('chambre', Label('Chambre', 'غرفة نوم')),
   PremisesType('salon', Label('Salon (pièce)', 'صالون (غرفة)')),
   PremisesType('boutique', Label('Boutique / commerce', 'متجر / محل')),
@@ -146,38 +204,84 @@ class AutoService {
 }
 
 const autoServices = [
-  AutoService('simple', Label('Auto detailing simple', 'تنظيف بسيط'),
-      [5000, 5000, 5000, 5000],
-      Label('Aspiration et dépoussiérage des surfaces intérieures.',
-          'شفط وإزالة الغبار عن الأسطح الداخلية.')),
-  AutoService('interieur', Label('Auto detailing intérieur', 'تنظيف داخلي'),
-      [30000, 30000, 35000, 40000],
-      Label(
-          'Aspiration et nettoyage approfondi des sièges, tapis, tableau de bord et plafond.',
-          'شفط وتنظيف عميق للمقاعد والدواسات ولوحة القيادة والسقف.')),
-  AutoService('complet', Label('Auto detailing complet', 'تنظيف كامل'),
-      [60000, 75000, 75000, 80000],
-      Label("Démontage des éléments de l'habitacle et nettoyage approfondi.",
-          'فك عناصر المقصورة وتنظيف عميق.')),
-  AutoService('moteur', Label('Nettoyage moteur', 'تنظيف المحرك'),
-      [10000, 15000, 15000, 20000]),
-  AutoService('plastComplete', Label('Plastification complète', 'تغليف كامل'),
-      [50000, 55000, 60000, 75000]),
-  AutoService('plastTapis', Label('Plastification des tapis', 'تغليف الدواسات'),
-      [15000, 20000, 25000, 30000]),
-  AutoService('plastSieges', Label('Plastification des sièges', 'تغليف المقاعد'),
-      [35000, 40000, 45000, 50000]),
-  AutoService('polissage', Label('Polissage', 'تلميع الهيكل'),
-      [60000, 75000, 75000, 85000]),
-  AutoService('polissageCeramique',
-      Label('Polissage + traitement cire céramique', 'تلميع + معالجة بشمع السيراميك'),
-      [110000, 125000, 125000, 135000]),
-  AutoService('vitres', Label('Traitement des vitres', 'معالجة الزجاج'),
-      [15000, 15000, 20000, 25000],
-      Label('Élimination des traces de calcaire et des dépôts minéraux.',
-          'إزالة آثار الكلس والترسبات المعدنية.')),
-  AutoService('phares', Label('Rénovation des phares', 'تجديد المصابيح'),
-      [15000, 15000, 20000, 20000]),
+  AutoService(
+    'simple',
+    Label('Auto detailing simple', 'تنظيف بسيط'),
+    [5000, 5000, 5000, 5000],
+    Label(
+      'Aspiration et dépoussiérage des surfaces intérieures.',
+      'شفط وإزالة الغبار عن الأسطح الداخلية.',
+    ),
+  ),
+  AutoService(
+    'interieur',
+    Label('Auto detailing intérieur', 'تنظيف داخلي'),
+    [30000, 30000, 35000, 40000],
+    Label(
+      'Aspiration et nettoyage approfondi des sièges, tapis, tableau de bord et plafond.',
+      'شفط وتنظيف عميق للمقاعد والدواسات ولوحة القيادة والسقف.',
+    ),
+  ),
+  AutoService(
+    'complet',
+    Label('Auto detailing complet', 'تنظيف كامل'),
+    [60000, 75000, 75000, 80000],
+    Label(
+      "Démontage des éléments de l'habitacle et nettoyage approfondi.",
+      'فك عناصر المقصورة وتنظيف عميق.',
+    ),
+  ),
+  AutoService('moteur', Label('Nettoyage moteur', 'تنظيف المحرك'), [
+    10000,
+    15000,
+    15000,
+    20000,
+  ]),
+  AutoService('plastComplete', Label('Plastification complète', 'تغليف كامل'), [
+    50000,
+    55000,
+    60000,
+    75000,
+  ]),
+  AutoService(
+    'plastTapis',
+    Label('Plastification des tapis', 'تغليف الدواسات'),
+    [15000, 20000, 25000, 30000],
+  ),
+  AutoService(
+    'plastSieges',
+    Label('Plastification des sièges', 'تغليف المقاعد'),
+    [35000, 40000, 45000, 50000],
+  ),
+  AutoService('polissage', Label('Polissage', 'تلميع الهيكل'), [
+    60000,
+    75000,
+    75000,
+    85000,
+  ]),
+  AutoService(
+    'polissageCeramique',
+    Label(
+      'Polissage + traitement cire céramique',
+      'تلميع + معالجة بشمع السيراميك',
+    ),
+    [110000, 125000, 125000, 135000],
+  ),
+  AutoService(
+    'vitres',
+    Label('Traitement des vitres', 'معالجة الزجاج'),
+    [15000, 15000, 20000, 25000],
+    Label(
+      'Élimination des traces de calcaire et des dépôts minéraux.',
+      'إزالة آثار الكلس والترسبات المعدنية.',
+    ),
+  ),
+  AutoService('phares', Label('Rénovation des phares', 'تجديد المصابيح'), [
+    15000,
+    15000,
+    20000,
+    20000,
+  ]),
 ];
 
 /// Reduction AMANA AUTO DETAILING selon le nombre de prestations
@@ -205,8 +309,13 @@ class GpsService {
   /// Vrai si le service donne droit a la localisation en temps reel
   /// (forfait data mensuel a la charge du client).
   final bool needsDataPlan;
-  const GpsService(this.id, this.name, this.price,
-      {this.unit = const Label('', ''), this.needsDataPlan = false});
+  const GpsService(
+    this.id,
+    this.name,
+    this.price, {
+    this.unit = const Label('', ''),
+    this.needsDataPlan = false,
+  });
 }
 
 /// Liste GPS et liste « caméra et diagnostic », comme demande le 12/12.
@@ -216,24 +325,41 @@ const gpsTrackerIds = ['gpsAuto', 'gpsMoto', 'gpsCamion'];
 const otherBuiltInIds = ['camera', 'diagnostic'];
 
 const gpsServices = [
-  GpsService('gpsAuto', Label('GPS automobile simple', 'GPS بسيط للسيارة'), 100000,
-      needsDataPlan: true),
-  GpsService('gpsMoto', Label('GPS moto', 'GPS للدراجة النارية'), 50000,
-      needsDataPlan: true),
-  GpsService('camera',
-      Label('Installation de caméra de surveillance (SIM et accès à distance)',
-          'تركيب كاميرا مراقبة (شريحة ووصول عن بعد)'),
-      75000,
-      unit: Label('par caméra', 'لكل كاميرا')),
-  GpsService('gpsCamion',
-      Label('GPS avec capteur de carburant (camions / poids lourds)',
-          'GPS مع حساس الوقود (للشاحنات والمركبات الثقيلة)'),
-      300000,
-      needsDataPlan: true),
-  GpsService('diagnostic',
-      Label('Diagnostic électronique automobile',
-          'تشخيص إلكتروني للسيارة'),
-      25000),
+  GpsService(
+    'gpsAuto',
+    Label('GPS automobile simple', 'GPS بسيط للسيارة'),
+    100000,
+    needsDataPlan: true,
+  ),
+  GpsService(
+    'gpsMoto',
+    Label('GPS moto', 'GPS للدراجة النارية'),
+    50000,
+    needsDataPlan: true,
+  ),
+  GpsService(
+    'camera',
+    Label(
+      'Installation de caméra de surveillance (SIM et accès à distance)',
+      'تركيب كاميرا مراقبة (شريحة ووصول عن بعد)',
+    ),
+    75000,
+    unit: Label('par caméra', 'لكل كاميرا'),
+  ),
+  GpsService(
+    'gpsCamion',
+    Label(
+      'GPS avec capteur de carburant (camions / poids lourds)',
+      'GPS مع حساس الوقود (للشاحنات والمركبات الثقيلة)',
+    ),
+    300000,
+    needsDataPlan: true,
+  ),
+  GpsService(
+    'diagnostic',
+    Label('Diagnostic électronique automobile', 'تشخيص إلكتروني للسيارة'),
+    25000,
+  ),
 ];
 
 /// Forfait data mensuel paye par le client apres l'installation d'un GPS.
@@ -250,8 +376,11 @@ class OrderLine {
   const OrderLine(this.label, this.quantity, this.unitPrice);
   int get total => quantity * unitPrice;
 
-  Map<String, dynamic> toMap() =>
-      {'libelle': label, 'quantite': quantity, 'prixUnitaire': unitPrice};
+  Map<String, dynamic> toMap() => {
+    'libelle': label,
+    'quantite': quantity,
+    'prixUnitaire': unitPrice,
+  };
 }
 
 /// Montants d'une commande.

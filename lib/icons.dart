@@ -81,21 +81,30 @@ class ServiceIcon extends StatelessWidget {
   const ServiceIcon(this.spec, {super.key, this.size = 44});
 
   factory ServiceIcon.of(String id, {double size = 44}) => ServiceIcon(
-      serviceIcons[id] ?? (Icons.check_circle, AppColors.navy),
-      size: size);
+    serviceIcons[id] ?? (Icons.check_circle, AppColors.navy),
+    size: size,
+  );
 
   @override
   Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-            color: spec.$2, borderRadius: BorderRadius.circular(size * 0.28)),
-        child: Icon(spec.$1, color: Colors.white, size: size * 0.58),
-      );
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: spec.$2,
+      borderRadius: BorderRadius.circular(size * 0.28),
+    ),
+    child: Icon(spec.$1, color: Colors.white, size: size * 0.58),
+  );
 }
 
 /// Style des montants : bleu marine, gras, bien lisible (decision 12/12).
 const priceStyle = TextStyle(
-    color: AppColors.navy, fontWeight: FontWeight.w800, fontSize: 17);
+  color: AppColors.navy,
+  fontWeight: FontWeight.w800,
+  fontSize: 17,
+);
 const priceStyleSmall = TextStyle(
-    color: AppColors.navy, fontWeight: FontWeight.w800, fontSize: 15);
+  color: AppColors.navy,
+  fontWeight: FontWeight.w800,
+  fontSize: 15,
+);

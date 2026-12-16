@@ -32,38 +32,56 @@ class WelcomeScreen extends StatelessWidget {
               const ProCleaningBanner(),
               const SizedBox(height: 6),
               Text(
-                  pick(context, 'AMANA NADIF · N\'Djamena', 'أمانة نظيف · انجمينا'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700)),
+                pick(
+                  context,
+                  'AMANA NADIF · N\'Djamena',
+                  'أمانة نظيف · انجمينا',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const RegisterScreen())),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
                 child: Text(pick(context, 'Je suis client', 'أنا عميل')),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    foregroundColor: AppColors.navy,
-                    side: const BorderSide(color: AppColors.navy, width: 2),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14))),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const StaffLoginScreen())),
-                child: Text(pick(context, 'Espace équipes et direction',
-                    'مساحة الفرق والإدارة')),
+                  minimumSize: const Size.fromHeight(54),
+                  foregroundColor: AppColors.navy,
+                  side: const BorderSide(color: AppColors.navy, width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
+                ),
+                child: Text(
+                  pick(
+                    context,
+                    'Espace équipes et direction',
+                    'مساحة الفرق والإدارة',
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
-              Text(tr(context, 'slogan'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.orange,
-                      fontWeight: FontWeight.w700,
-                      fontStyle: FontStyle.italic)),
+              Text(
+                tr(context, 'slogan'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.orange,
+                  fontWeight: FontWeight.w700,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
             ],
           ),
         ),

@@ -59,76 +59,93 @@ class _PhoneOrderScreenState extends State<PhoneOrderScreen> {
   @override
   Widget build(BuildContext context) {
     Widget cat(Category c, IconData icon, Widget screen) => Card(
-          child: ListTile(
-            leading: ServiceIcon(categoryIcons[c]!),
-            title: Text(categoryLabels[c]!.fr,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, color: AppColors.navy)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(screen),
+      child: ListTile(
+        leading: ServiceIcon(categoryIcons[c]!),
+        title: Text(
+          categoryLabels[c]!.fr,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            color: AppColors.navy,
           ),
-        );
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(screen),
+      ),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Commande par téléphone')),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
               'La commande sera enregistrée au nom de ce client. Elle apparaîtra ensuite chez toutes les équipes '
               '(commande libre), ou vous pourrez l\'affecter à une équipe depuis la liste des commandes.',
-              style: TextStyle(color: AppColors.muted)),
-          sectionTitle('Client'),
-          TextFormField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Nom complet'),
-            validator: (v) =>
-                (v ?? '').trim().length < 3 ? 'Nom obligatoire' : null,
-          ),
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-                labelText: 'Téléphone', prefixText: '+235 '),
-            validator: (v) =>
-                (v ?? '').replaceAll(RegExp(r'\D'), '').length < 8
-                    ? 'Numéro incomplet'
-                    : null,
-          ),
-          const SizedBox(height: 10),
-          StreamBuilder<List<Map<String, dynamic>>>(
-            stream: QuartierService.active(),
-            builder: (context, snap) {
-              final list = snap.data ?? const [];
-              return DropdownButtonFormField<String>(
-                initialValue: _quartierId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Quartier'),
-                items: [
-                  for (final q in list)
-                    DropdownMenuItem(
-                        value: q['id'] as String, child: Text('${q['nom']}')),
-                ],
-                validator: (_) =>
-                    _quartier.isEmpty ? 'Quartier obligatoire' : null,
-                onChanged: (v) => setState(() {
-                  _quartierId = v;
-                  _quartier = '${list.firstWhere((q) => q['id'] == v)['nom']}';
-                }),
-              );
-            },
-          ),
-          sectionTitle('Prestations'),
-          cat(Category.nadif, Icons.weekend, const NadifScreen()),
-          cat(Category.auto, Icons.directions_car, const AutoScreen()),
-          cat(Category.gps, Icons.gps_fixed, const GpsScreen()),
-          cat(Category.autres, Icons.design_services,
-              const OtherServicesScreen()),
-          const SizedBox(height: 8),
-          const Text(
+              style: TextStyle(color: AppColors.muted),
+            ),
+            sectionTitle('Client'),
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Nom complet'),
+              validator: (v) =>
+                  (v ?? '').trim().length < 3 ? 'Nom obligatoire' : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Téléphone',
+                prefixText: '+235 ',
+              ),
+              validator: (v) =>
+                  (v ?? '').replaceAll(RegExp(r'\D'), '').length < 8
+                  ? 'Numéro incomplet'
+                  : null,
+            ),
+            const SizedBox(height: 10),
+            StreamBuilder<List<Map<String, dynamic>>>(
+              stream: QuartierService.active(),
+              builder: (context, snap) {
+                final list = snap.data ?? const [];
+                return DropdownButtonFormField<String>(
+                  initialValue: _quartierId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Quartier'),
+                  items: [
+                    for (final q in list)
+                      DropdownMenuItem(
+                        value: q['id'] as String,
+                        child: Text('${q['nom']}'),
+                      ),
+                  ],
+                  validator: (_) =>
+                      _quartier.isEmpty ? 'Quartier obligatoire' : null,
+                  onChanged: (v) => setState(() {
+                    _quartierId = v;
+                    _quartier =
+                        '${list.firstWhere((q) => q['id'] == v)['nom']}';
+                  }),
+                );
+              },
+            ),
+            sectionTitle('Prestations'),
+            cat(Category.nadif, Icons.weekend, const NadifScreen()),
+            cat(Category.auto, Icons.directions_car, const AutoScreen()),
+            cat(Category.gps, Icons.gps_fixed, const GpsScreen()),
+            cat(
+              Category.autres,
+              Icons.design_services,
+              const OtherServicesScreen(),
+            ),
+            const SizedBox(height: 8),
+            const Text(
               'Sans position GPS, l\'adresse et un repère seront demandés à l\'étape suivante.',
-              style: TextStyle(color: AppColors.muted, fontSize: 12)),
-        ]),
+              style: TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

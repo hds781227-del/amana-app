@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'alarm.dart';
 import 'app_state.dart';
 import 'background.dart';
+import 'client_watch.dart';
 import 'models.dart';
 
 /// Notifications gratuites (forfait Firebase Spark) : l'appli ecoute les
@@ -34,7 +35,8 @@ class Notifier {
       await _plugin.initialize(settings: settings);
       await _plugin
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.requestNotificationsPermission();
       await OrderAlarm.createChannel(_plugin);
       _ready = true;
@@ -44,15 +46,22 @@ class Notifier {
   static Future<void> _show(String title, String body) async {
     if (!_ready) return;
     const details = NotificationDetails(
-      android: AndroidNotificationDetails('commandes', 'Commandes',
-          channelDescription: 'Commandes, missions et statuts',
-          importance: Importance.high,
-          priority: Priority.high),
+      android: AndroidNotificationDetails(
+        'commandes',
+        'Commandes',
+        channelDescription: 'Commandes, missions et statuts',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
       iOS: DarwinNotificationDetails(),
     );
     try {
       await _plugin.show(
-          id: _id++, title: title, body: body, notificationDetails: details);
+        id: _id++,
+        title: title,
+        body: body,
+        notificationDetails: details,
+      );
     } catch (_) {}
   }
 
@@ -74,28 +83,32 @@ class Notifier {
     switch (state.role) {
       case Role.direction:
         _ring(state, 'direction', null, ar);
-        q = db.collection('commandes').orderBy('creeLe', descending: true).limit(100);
+        q = db
+            .collection('commandes')
+            .orderBy('creeLe', descending: true)
+            .limit(100);
         _paySub = db
             .collection('paiements')
             .where('statut', isEqualTo: 'declare')
             .snapshots()
             .skip(1)
             .listen((snap) {
-          for (final c in snap.docChanges) {
-            if (c.type == DocumentChangeType.added) {
-              final d = c.doc.data()!;
-              _show(ar ? 'دفعة مُصرَّح بها' : 'Paiement déclaré',
-                  '${d['numero']} · ${d['montant']} FCFA · ${d['declarePar'] ?? ''}');
-            }
-          }
-        }, onError: (_) {});
+              for (final c in snap.docChanges) {
+                if (c.type == DocumentChangeType.added) {
+                  final d = c.doc.data()!;
+                  _show(
+                    ar ? 'دفعة مُصرَّح بها' : 'Paiement déclaré',
+                    '${d['numero']} · ${d['montant']} FCFA · ${d['declarePar'] ?? ''}',
+                  );
+                }
+              }
+            }, onError: (_) {});
       case Role.team:
         if (state.team != null) {
           _ring(state, 'team', state.team, ar);
           q = db.collection('commandes').where('equipe', isEqualTo: state.team);
         }
       case Role.client:
-        BackgroundWatch.stop();
         if (uid != null) {
           q = db.collection('commandes').where('clientId', isEqualTo: uid);
         }
@@ -108,6 +121,7 @@ class Notifier {
     _last.clear();
     _sub = q.snapshots().listen((snap) {
       final first = _last.isEmpty;
+      if (role == Role.client) _followClient(snap, ar);
       for (final c in snap.docChanges) {
         final d = c.doc.data();
         if (d == null) continue;
@@ -119,23 +133,11 @@ class Notifier {
         }
         final num = d['numero'] ?? id;
         final st = _status(d['statut'], ar);
-        final h = '${d['heurePassage'] ?? ''}';
         if (role == Role.client) {
-          if (before.$1 != d['statut'] && d['statut'] == 'acceptee') {
-            _show(ar ? 'تم قبول طلبك ✔' : 'Votre commande est acceptée ✔',
-                h.isEmpty
-                    ? (ar
-                        ? 'الفريق ${d['equipe'] ?? ''} سيتصل بك لتحديد الموعد.'
-                        : 'L\'équipe ${d['equipe'] ?? ''} vous appellera pour l\'heure de passage.')
-                    : (ar
-                        ? 'الفريق ${d['equipe'] ?? ''} · المرور الساعة $h'
-                        : 'Équipe ${d['equipe'] ?? ''} · passage prévu à $h'));
-          } else if (before.$1 != d['statut']) {
-            _show('$num', st);
-          } else if (before.$2 != d['heurePassage'] && h.isNotEmpty) {
-            _show(ar ? 'موعد المرور' : 'Heure de passage',
-                ar ? 'سيمر الفريق الساعة $h' : 'L\'équipe passera à $h ($num)');
-          }
+          // Appli fermee : c'est le service Android qui previent (1.6.0).
+          if (_clientService) continue;
+          final m = clientMessage(before.$1, before.$2, d, ar);
+          if (m != null) _show(m.title, m.body);
         } else if (before.$1 != d['statut']) {
           _show('$num', st);
         }
@@ -150,6 +152,22 @@ class Notifier {
       if (ok || _key == null) return;
       _alarm = OrderAlarm(_plugin, role: role, team: team, ar: ar)..start();
     });
+  }
+
+  /// Client : le service Android tourne tant qu'une commande est en cours,
+  /// pour prevenir le client meme appli fermee (1.6.0).
+  static bool _clientService = false;
+  static void _followClient(QuerySnapshot<Map<String, dynamic>> snap, bool ar) {
+    final active = clientHasActive(snap.docs.map((d) => d.data()));
+    if (active && !_clientService) {
+      _clientService = true;
+      BackgroundWatch.start(role: 'client', ar: ar).then((ok) {
+        if (!ok) _clientService = false;
+      });
+    } else if (!active && _clientService) {
+      _clientService = false;
+      BackgroundWatch.stop();
+    }
   }
 
   static void stop() {

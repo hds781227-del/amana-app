@@ -32,9 +32,10 @@ class SearchingRipple extends StatefulWidget {
 
 class _SearchingRippleState extends State<SearchingRipple>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))
-        ..repeat();
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..repeat();
 
   @override
   void dispose() {
@@ -50,35 +51,42 @@ class _SearchingRippleState extends State<SearchingRipple>
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
         height: widget.height,
-        child: Stack(fit: StackFit.expand, children: [
-          if (hasPos)
-            IgnorePointer(
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: LatLng((p['lat'] as num).toDouble(),
-                      (p['lng'] as num).toDouble()),
-                  initialZoom: 15,
-                  interactionOptions:
-                      const InteractionOptions(flags: InteractiveFlag.none),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.tappaulamana.amanaApp',
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasPos)
+              IgnorePointer(
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter: LatLng(
+                      (p['lat'] as num).toDouble(),
+                      (p['lng'] as num).toDouble(),
+                    ),
+                    initialZoom: 15,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
                   ),
-                ],
-              ),
-            )
-          else
-            Container(color: const Color(0xFFEAF0F7)),
-          AnimatedBuilder(
-            animation: _c,
-            builder: (_, _) => CustomPaint(painter: _RipplePainter(_c.value)),
-          ),
-          const Center(
-            child: Icon(Icons.location_on, color: AppColors.orange, size: 54),
-          ),
-        ]),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.tappaulamana.amanaApp',
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(color: const Color(0xFFEAF0F7)),
+            AnimatedBuilder(
+              animation: _c,
+              builder: (_, _) => CustomPaint(painter: _RipplePainter(_c.value)),
+            ),
+            const Center(
+              child: Icon(Icons.location_on, color: AppColors.orange, size: 54),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -99,12 +107,13 @@ class _RipplePainter extends CustomPainter {
         ..style = PaintingStyle.fill;
       canvas.drawCircle(center, 18 + v * maxR, paint);
       canvas.drawCircle(
-          center,
-          18 + v * maxR,
-          Paint()
-            ..color = AppColors.orange.withValues(alpha: (1 - v) * 0.9)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5);
+        center,
+        18 + v * maxR,
+        Paint()
+          ..color = AppColors.orange.withValues(alpha: (1 - v) * 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
     }
   }
 
@@ -117,7 +126,11 @@ class _RipplePainter extends CustomPainter {
 class SearchingScreen extends StatelessWidget {
   final String orderId;
   final bool queued;
-  const SearchingScreen({super.key, required this.orderId, this.queued = false});
+  const SearchingScreen({
+    super.key,
+    required this.orderId,
+    this.queued = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -141,62 +154,97 @@ class SearchingScreen extends StatelessWidget {
           final o = snap.data?.data();
           final st = '${o?['statut'] ?? 'nouvelle'}';
           final waiting = o == null || waitingStatuses.contains(st);
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            if (waiting) ...[
-              SearchingRipple(position: o?['position'] as Map<String, dynamic>?),
-              const SizedBox(height: 16),
-              Text(
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (waiting) ...[
+                SearchingRipple(
+                  position: o?['position'] as Map<String, dynamic>?,
+                ),
+                const SizedBox(height: 16),
+                Text(
                   o?['surDevis'] == true
-                      ? pick(context, 'Recherche d\'un technicien disponible…',
-                          'جارٍ البحث عن فني متاح…')
-                      : pick(context, 'Recherche d\'une équipe disponible…',
-                          'جارٍ البحث عن فريق متاح…'),
+                      ? pick(
+                          context,
+                          'Recherche d\'un technicien disponible…',
+                          'جارٍ البحث عن فني متاح…',
+                        )
+                      : pick(
+                          context,
+                          'Recherche d\'une équipe disponible…',
+                          'جارٍ البحث عن فريق متاح…',
+                        ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
-              const SizedBox(height: 8),
-              Text(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
                   queued || snap.data?.metadata.hasPendingWrites == true
-                      ? pick(context,
+                      ? pick(
+                          context,
                           'Votre commande est enregistrée sur le téléphone et partira dès que la connexion revient.',
-                          'طلبك محفوظ على الهاتف وسيُرسل فور عودة الاتصال.')
+                          'طلبك محفوظ على الهاتف وسيُرسل فور عودة الاتصال.',
+                        )
                       : _late(o, opened)
-                          ? pick(context,
-                              'Nos équipes sont occupées pour le moment. La direction vous rappelle très vite.',
-                              'فرقنا مشغولة حاليًا. ستتصل بك الإدارة قريبًا جدًا.')
-                          : pick(context,
-                              'Vous serez prévenu dès qu\'une équipe accepte votre commande.',
-                              'سيتم إعلامك فور قبول فريق لطلبك.'),
+                      ? pick(
+                          context,
+                          'Nos équipes sont occupées pour le moment. La direction vous rappelle très vite.',
+                          'فرقنا مشغولة حاليًا. ستتصل بك الإدارة قريبًا جدًا.',
+                        )
+                      : pick(
+                          context,
+                          'Vous serez prévenu dès qu\'une équipe accepte votre commande.',
+                          'سيتم إعلامك فور قبول فريق لطلبك.',
+                        ),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: AppColors.muted)),
-            ] else ...[
-              const SizedBox(height: 12),
-              const Icon(Icons.check_circle, color: Color(0xFF2E7D4F), size: 96),
-              const SizedBox(height: 8),
-              ClientStatusBanner(o),
+                  style: const TextStyle(fontSize: 16, color: AppColors.muted),
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                const Icon(
+                  Icons.check_circle,
+                  color: Color(0xFF2E7D4F),
+                  size: 96,
+                ),
+                const SizedBox(height: 8),
+                ClientStatusBanner(o),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.navy,
+                      ),
+                      onPressed: () => callPhone(context, companyPhones.first),
+                      icon: const Icon(Icons.phone),
+                      label: Text(tr(context, 'call')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(
+                          builder: (_) => const MyOrdersScreen(),
+                        ),
+                        (r) => r.isFirst,
+                      ),
+                      child: Text(pick(context, 'Mes commandes', 'طلباتي')),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.navy),
-                  onPressed: () => callPhone(context, companyPhones.first),
-                  icon: const Icon(Icons.phone),
-                  label: Text(tr(context, 'call')),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                  onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const MyOrdersScreen()),
-                      (r) => r.isFirst),
-                  child: Text(pick(context, 'Mes commandes', 'طلباتي')),
-                ),
-              ),
-            ]),
-          ]);
+          );
         },
       ),
     );

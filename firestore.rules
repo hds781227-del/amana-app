@@ -135,7 +135,7 @@ service cloud.firestore {
 
     // Une equipe prend une commande libre : elle devient la sienne,
     // directement acceptee, avec le nom de l'agent.
-    function teamClaim() {
+    function teamClaim(id) {
       return isTeamAccount()
         && resource.data.equipe == null
         && resource.data.statut in ['nouvelle', 'attente_affectation']
@@ -145,14 +145,34 @@ service cloud.firestore {
         && ((myTeam() == 'AUTO') == (resource.data.categorie == 'auto'))
         && shortText(request.resource.data.agentNom, 100)
         && changed().hasOnly(['equipe', 'statut', 'agentNom', 'accepteeLe',
-             'majLe', 'prisLibre']);
+             'majLe', 'prisLibre'])
+        // Une mission a la fois (14/12), verifie par le serveur (1.6.0) :
+        // la derniere mission prise doit etre finie, et on note la nouvelle.
+        && teamFreeBefore(myTeam())
+        && getAfter(/databases/$(database)/documents/occupation/$(myTeam())).data.mission == id;
+    }
+
+    // L'equipe n'a pas de mission prise en cours (la direction peut
+    // toujours lui en affecter d'autres : elles ne comptent pas ici).
+    function teamFreeBefore(team) {
+      return !exists(/databases/$(database)/documents/occupation/$(team))
+        || missionFree(team,
+             get(/databases/$(database)/documents/occupation/$(team)).data.mission);
+    }
+
+    function missionFree(team, m) {
+      return m == null
+        || !exists(/databases/$(database)/documents/commandes/$(m))
+        || get(/databases/$(database)/documents/commandes/$(m)).data.equipe != team
+        || !(get(/databases/$(database)/documents/commandes/$(m)).data.statut
+             in ['acceptee', 'en_route', 'arrivee', 'en_cours']);
     }
 
     match /commandes/{id} {
       allow create: if (isClient() && validNewOrder(request.resource.data, id))
         || isAdmin();
       allow read: if canSeeOrder(resource.data);
-      allow update: if isAdmin() || teamUpdate() || teamClaim();
+      allow update: if isAdmin() || teamUpdate() || teamClaim(id);
       // Seule la direction supprime (donnees d'essai, erreurs).
       allow delete: if isAdmin();
 
@@ -224,6 +244,28 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/commandes/$(id)).data.equipe == myTeam()
             && get(/databases/$(database)/documents/commandes/$(id)).data.equipe == null);
       allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------- Version des regles
+    // L'appli lit reglesVersion/<sa version> : refuse = regles pas publiees.
+    match /reglesVersion/{v} {
+      allow read: if v == '1.6.0';
+      allow write: if false;
+    }
+
+    // ------------------------------------------- Mission prise en cours
+    // occupation/{equipe}.mission = derniere commande libre prise par
+    // l'equipe. Ecrite dans la meme transaction que la prise (1.6.0).
+    match /occupation/{team} {
+      allow read: if isAdmin() || (isTeamAccount() && myTeam() == team);
+      allow create, update: if isAdmin()
+        || (isTeamAccount() && myTeam() == team
+            && request.resource.data.keys().hasOnly(['mission', 'le'])
+            && request.resource.data.le == request.time
+            && request.resource.data.mission is string
+            && get(/databases/$(database)/documents/commandes/$(request.resource.data.mission)).data.equipe == null
+            && getAfter(/databases/$(database)/documents/commandes/$(request.resource.data.mission)).data.equipe == team);
+      allow delete: if isAdmin();
     }
 
     // ------------------------------------------- Position des equipes

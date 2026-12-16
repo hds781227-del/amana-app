@@ -30,11 +30,27 @@ android {
         versionName = flutter.versionName
     }
 
+    // Clé de signature fixe : le fichier et le mot de passe viennent des
+    // secrets GitHub (AMANA_KEYSTORE_BASE64, AMANA_KEYSTORE_PASSWORD), jamais du code.
+    val releaseStore = System.getenv("AMANA_KEYSTORE_FILE")?.let { file(it) }
+    val releasePassword = System.getenv("AMANA_KEYSTORE_PASSWORD")
+    val hasReleaseKey = releaseStore != null && releaseStore.exists() && !releasePassword.isNullOrEmpty()
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseStore
+                storePassword = releasePassword
+                keyAlias = "amana"
+                keyPassword = releasePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
         }
     }
 }
