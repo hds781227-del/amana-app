@@ -43,24 +43,18 @@ class Notifier {
     } catch (_) {}
   }
 
-  static Future<void> _show(String title, String body) async {
+  static Future<void> _show(
+    String title,
+    String body, {
+    bool arrival = false,
+  }) async {
     if (!_ready) return;
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'commandes',
-        'Commandes',
-        channelDescription: 'Commandes, missions et statuts',
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-      iOS: DarwinNotificationDetails(),
-    );
     try {
       await _plugin.show(
         id: _id++,
         title: title,
         body: body,
-        notificationDetails: details,
+        notificationDetails: clientNotification(arrival: arrival),
       );
     } catch (_) {}
   }
@@ -140,7 +134,13 @@ class Notifier {
           // Appli fermee : c'est le service Android qui previent (1.6.0).
           if (_clientService) continue;
           final m = clientMessage(before.$1, before.$2, d, ar);
-          if (m != null) _show(m.title, m.body);
+          if (m != null) {
+            _show(
+              m.title,
+              m.body,
+              arrival: before.$1 != 'arrivee' && d['statut'] == 'arrivee',
+            );
+          }
         } else if (before.$1 != d['statut']) {
           _show('$num', st);
         }

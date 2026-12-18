@@ -95,6 +95,9 @@ class OrderService {
     String? detectedQuartier,
     String place = 'ici',
     ClientLocation? clientPosition,
+    Map<String, dynamic> extra = const {},
+    DocumentReference<Map<String, dynamic>>? useLoyalty,
+    bool loyaltyEngine = false,
   }) {
     final uid = byDirection
         ? 'telephone'
@@ -142,7 +145,17 @@ class OrderService {
       'langue': langue,
       'creeLe': FieldValue.serverTimestamp(),
       'majLe': FieldValue.serverTimestamp(),
+      ...extra,
+      if (useLoyalty != null) 'abonnementId': useLoyalty.id,
     });
+    if (useLoyalty != null) {
+      // Un lavage de l'offre fidelite est utilise (71) : compteur +1.
+      b.update(useLoyalty, {
+        'lavagesUtilises': FieldValue.increment(1),
+        'moteurUtilise': FieldValue.increment(loyaltyEngine ? 1 : 0),
+        'dernierLavage': numero,
+      });
+    }
     _log(
       b,
       ref,
@@ -251,15 +264,18 @@ class OrderService {
   ) async {
     try {
       await _db.runTransaction((tx) async {
-        final d = (await tx.get(ref)).data();
+        // Les deux lectures partent en meme temps (1.7.2, remarque 68 :
+        // une seule attente reseau au lieu de deux).
+        final occ = _db.collection('occupation').doc(team);
+        final reads = await Future.wait([tx.get(ref), tx.get(occ)]);
+        final d = reads[0].data();
         if (d == null ||
             d['equipe'] != null ||
             !claimableStatuses.contains(d['statut'])) {
           throw StateError('deja prise');
         }
         // Une mission a la fois (verifie aussi par le serveur, 1.6.0).
-        final occ = _db.collection('occupation').doc(team);
-        final last = (await tx.get(occ)).data()?['mission'];
+        final last = reads[1].data()?['mission'];
         if (last is String && last != ref.id) {
           Map<String, dynamic>? m;
           try {

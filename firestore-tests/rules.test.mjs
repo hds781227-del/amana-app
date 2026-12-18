@@ -238,9 +238,9 @@ await t('equipe B termine AN-L (en route)', assertSucceeds(teamB.doc('commandes/
 await t('equipe B toujours occupee en route', assertFails(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
 await t('direction cloture AN-L', assertSucceeds(boss.doc('commandes/AN-L').update({ statut: 'terminee' })));
 await t('equipe B prend la commande', assertSucceeds(claimBatch(teamB, 'B', 'AN-ABS', 'Zara')));
-await t('version des regles 1.7.1 lisible', assertSucceeds(anon.doc('reglesVersion/1.7.1').get()));
-await t('ancienne version des regles refusee', assertFails(teamA.doc('reglesVersion/1.7.0').get()));
-await t('personne n ecrit la version', assertFails(boss.doc('reglesVersion/1.7.1').set({ x: 1 })));
+await t('version des regles 1.7.2 lisible', assertSucceeds(anon.doc('reglesVersion/1.7.2').get()));
+await t('ancienne version des regles refusee', assertFails(teamA.doc('reglesVersion/1.7.1').get()));
+await t('personne n ecrit la version', assertFails(boss.doc('reglesVersion/1.7.2').set({ x: 1 })));
 await t('equipe B ne declare pas absent avant d etre en route', assertFails(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
 await t('equipe B en route', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'en_route' })));
 await t('equipe B declare le client absent', assertSucceeds(teamB.doc('commandes/AN-ABS').update({ statut: 'absent' })));
@@ -304,6 +304,44 @@ await t('pas de suivi sur une commande terminee', assertFails(teamA.doc('suivi/A
 await t('client ne change pas le catalogue', assertFails(client.doc('catalogue/prix').set({ prix: {}, m2: {} })));
 await t('direction met a jour le catalogue', assertSucceeds(boss.doc('catalogue/prix').set(JSON.parse(fs.readFileSync(process.env.PRIX || '/tmp/gen/prices.rules.json', 'utf8')))));
 await t('position simulee acceptee (signalee)', assertSucceeds(teamA.doc('positionsEquipes/A').set({ lat: 12.1, lng: 15.0, precision: 5, exacte: true, simulee: true, enLigne: true, le: FV.serverTimestamp() })));
+
+// 1.7.2 : coordonnees de l'entreprise (70/72) et offres fidelite (71).
+await t('tout le monde lit les coordonnees', assertSucceeds(anon.doc('reglages/entreprise').get()));
+await t('client ne change pas les coordonnees', assertFails(client.doc('reglages/entreprise').set({ adresse: 'x' })));
+await t('equipe ne change pas les coordonnees', assertFails(teamA.doc('reglages/entreprise').set({ adresse: 'x' })));
+await t('direction change les coordonnees', assertSucceeds(boss.doc('reglages/entreprise').set({ adresse: 'Farcha', carte: 'https://maps.app.goo.gl/x', telephones: ['+23560057978'], tiktok: 'https://www.tiktok.com/@tappaulamana', majLe: FV.serverTimestamp() })));
+
+const ABO = (type, prix, moteur = 0) => ({ categorie: 'auto', service: 'OFFRE FIDÉLITÉ', lignes: [{ libelle: 'Offre ' + type, quantite: 1, prixUnitaire: prix, code: 'abo_' + type }],
+  sousTotal: prix, reductionPct: 0, reduction: 0, total: prix, abonnement: { type, lavages: 4, moteur: type === 'premium' ? 1 : 0 }, lavagesUtilises: 1, moteurUtilise: moteur });
+await t('achat offre Essentiel 15 000', assertSucceeds(sendOrder(client, 'c1', 'AB-1', order('AB-1', ABO('essentiel', 15000)))));
+await t('achat offre a prix faux refuse', assertFails(sendOrder(client, 'c1', 'AB-X', order('AB-X', ABO('essentiel', 5000)))));
+await t('offre avec 10 lavages refusee', assertFails(sendOrder(client, 'c1', 'AB-Y', order('AB-Y', { ...ABO('essentiel', 15000), abonnement: { type: 'essentiel', lavages: 10, moteur: 0 } }))));
+await t('Essentiel avec moteur refuse', assertFails(sendOrder(client, 'c1', 'AB-Z', order('AB-Z', { ...ABO('essentiel', 15000), abonnement: { type: 'essentiel', lavages: 4, moteur: 1 } }))));
+await t('achat offre Premium 25 000 (moteur plus tard)', assertSucceeds(sendOrder(client, 'c1', 'AB-P', order('AB-P', ABO('premium', 25000, 0)))));
+
+const WASH = (code = 'abo_lavage') => ({ categorie: 'auto', service: 'OFFRE FIDÉLITÉ · lavage', lignes: [{ libelle: 'Lavage offre', quantite: 1, prixUnitaire: 0, code }],
+  sousTotal: 0, reductionPct: 0, reduction: 0, total: 0 });
+async function useWash(db, uid, id, aboId, code = 'abo_lavage', inc = {}) {
+  await env.withSecurityRulesDisabled(async (c) => { await c.firestore().doc('clients/' + uid).update({ derniereCommande: FV.delete() }); });
+  const b = db.batch();
+  b.set(db.doc('commandes/' + id), order(id, { ...WASH(code), clientId: uid, abonnementId: aboId }));
+  b.set(db.doc('commandes/' + id + '/journal/creation'), { action: 'Commande créée', par: 'Jean', role: 'client', uid, le: FV.serverTimestamp() });
+  b.set(db.doc('clients/' + uid), { derniereCommande: FV.serverTimestamp() }, { merge: true });
+  b.update(db.doc('commandes/' + aboId), { lavagesUtilises: FV.increment(1), moteurUtilise: FV.increment(code === 'abo_lavage_moteur' ? 1 : 0), dernierLavage: id, ...inc });
+  return b.commit();
+}
+await t('lavage 2 de l offre (gratuit)', assertSucceeds(useWash(client, 'c1', 'AB-1-2', 'AB-1')));
+await t('lavage 3 de l offre', assertSucceeds(useWash(client, 'c1', 'AB-1-3', 'AB-1')));
+await t('lavage 4 de l offre', assertSucceeds(useWash(client, 'c1', 'AB-1-4', 'AB-1')));
+await t('5e lavage refuse (compteur 4)', assertFails(useWash(client, 'c1', 'AB-1-5', 'AB-1')));
+await t('moteur sur Essentiel refuse', assertFails(useWash(client, 'c1', 'AB-P-0', 'AB-1', 'abo_lavage_moteur')));
+await t('lavage + moteur sur Premium', assertSucceeds(useWash(client, 'c1', 'AB-P-2', 'AB-P', 'abo_lavage_moteur')));
+await t('2e moteur sur Premium refuse', assertFails(useWash(client, 'c1', 'AB-P-3', 'AB-P', 'abo_lavage_moteur')));
+await t('autre client n utilise pas l offre', assertFails(useWash(client2, 'c2', 'AB-P-4', 'AB-P')));
+await t('lavage gratuit sans offre refuse', assertFails(sendOrder(client, 'c1', 'AB-F', order('AB-F', WASH()))));
+await t('compteur sans commande de lavage refuse', assertFails(client.doc('commandes/AB-P').update({ lavagesUtilises: 4 })));
+await env.withSecurityRulesDisabled(async (c) => { await c.firestore().doc('commandes/AB-P').update({ creeLe: new Date(Date.now() - 32 * 86400000) }); });
+await t('offre expiree apres 1 mois refusee', assertFails(useWash(client, 'c1', 'AB-P-5', 'AB-P')));
 console.log(`\n${pass} OK, ${fail} FAIL`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

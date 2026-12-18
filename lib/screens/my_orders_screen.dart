@@ -9,6 +9,7 @@ import '../models.dart';
 import '../orders.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'loyalty_screen.dart';
 import 'searching_screen.dart';
 
 /// Espace client : ses propres commandes uniquement.
@@ -90,6 +91,7 @@ class ClientOrderScreen extends StatelessWidget {
               ClientStatusBanner(o),
               LiveTripCard(orderId: doc.id, order: o),
               RateTeamCard(orderId: doc.id, order: o),
+              LoyaltyCard(ref: doc.reference, order: o),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),

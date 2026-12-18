@@ -20,7 +20,9 @@ class OrderAlarm {
   final bool ar;
   OrderAlarm(this.plugin, {required this.role, this.team, this.ar = false});
 
-  static const channelId = 'alerte_commandes_v1';
+  // v2 (1.7.2, remarque 73) : carillon doux toutes les 3 s. Android ne
+  // permet pas de changer le son d'un canal : nouveau canal.
+  static const channelId = 'alerte_commandes_v2';
   static const remindEvery = Duration(minutes: 2);
 
   /// Seules les commandes recentes sonnent (pas les vieux essais).
@@ -36,21 +38,26 @@ class OrderAlarm {
       500000 + (orderId.hashCode & 0x7fffffff) % 400000;
 
   static Future<void> createChannel(FlutterLocalNotificationsPlugin p) async {
-    await p
+    final android = p
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(
-          const AndroidNotificationChannel(
-            channelId,
-            'Nouvelles commandes (sonnerie)',
-            description: 'Sonne jusqu\'à ce qu\'une équipe prenne la commande',
-            importance: Importance.max,
-            playSound: true,
-            sound: RawResourceAndroidNotificationSound('amana_sonnerie'),
-            enableVibration: true,
-          ),
-        );
+        >();
+    try {
+      await android?.deleteNotificationChannel(
+        channelId: 'alerte_commandes_v1',
+      );
+    } catch (_) {}
+    await android?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        channelId,
+        'Nouvelles commandes (sonnerie)',
+        description: 'Sonne jusqu\'à ce qu\'une équipe prenne la commande',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('amana_carillon'),
+        enableVibration: true,
+      ),
+    );
   }
 
   /// Commandes qui doivent sonner pour ce profil.
@@ -179,7 +186,7 @@ class OrderAlarm {
             priority: Priority.max,
             category: AndroidNotificationCategory.message,
             playSound: true,
-            sound: const RawResourceAndroidNotificationSound('amana_sonnerie'),
+            sound: const RawResourceAndroidNotificationSound('amana_carillon'),
             // FLAG_INSISTENT : le son se repete jusqu'a ce qu'on regarde.
             additionalFlags: Int32List.fromList(const [4]),
             visibility: NotificationVisibility.public,

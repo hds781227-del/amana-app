@@ -7,6 +7,8 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'loyalty_screen.dart';
+import '../motion.dart';
 import 'auto_screen.dart';
 import 'gps_screen.dart';
 import 'my_orders_screen.dart';
@@ -139,21 +141,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = AppScope.of(context);
     final client = state.client ?? const {};
     const ClientLocation? loc = null; // position prise a la commande (1.7.0)
-    Widget cat(Category c, String sub, Widget screen) => Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        onTap: () => _open(screen),
-        leading: ServiceIcon(categoryIcons[c]!, size: 54),
-        title: Text(
-          L(context, categoryLabels[c]!),
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
+    var n = 0;
+    Widget cat(Category c, String sub, Widget screen) => AppearIn(
+      delay: Duration(milliseconds: 200 + 90 * n++),
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(12),
+          onTap: () => _open(screen),
+          leading: ServiceIcon(categoryIcons[c]!, size: 54),
+          title: Text(
+            L(context, categoryLabels[c]!),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
           ),
+          subtitle: Text(sub),
+          trailing: const Icon(Icons.chevron_right),
         ),
-        subtitle: Text(sub),
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
     return Scaffold(
@@ -178,8 +184,34 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          WelcomeGreeting(name: '${client['nom'] ?? ''}'),
+          AppearIn(child: WelcomeGreeting(name: '${client['nom'] ?? ''}')),
           const SizedBox(height: 8),
+          AppearIn(
+            delay: const Duration(milliseconds: 120),
+            child: ClipCarousel(
+              height: 190,
+              clips: [
+                (
+                  Clips.cour,
+                  pick(context, 'Avant / après AMANA', 'قبل / بعد أمانة'),
+                ),
+                (
+                  Clips.canape,
+                  pick(context, 'Salons et matelas', 'صالونات ومراتب'),
+                ),
+                (
+                  Clips.mousse,
+                  pick(
+                    context,
+                    'Lavage auto à domicile',
+                    'غسيل السيارات في المنزل',
+                  ),
+                ),
+                (Clips.polissage, pick(context, 'Polissage', 'تلميع')),
+              ],
+            ),
+          ),
+          const LoyaltyBanner(),
           sectionTitle(tr(context, 'ourServices')),
           cat(
             Category.nadif,
@@ -239,6 +271,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          const FindUsButtons(),
           const SizedBox(height: 16),
           Center(
             child: Text(

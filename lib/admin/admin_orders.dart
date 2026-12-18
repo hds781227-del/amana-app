@@ -428,6 +428,7 @@ class _OrderAdminScreenState extends State<OrderAdminScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               PriceAlert(o),
+              LoyaltyNote(o),
               LiveTripCard(orderId: widget.doc.id, order: o),
               Row(
                 children: [

@@ -103,7 +103,7 @@ class OfflineBanner extends StatelessWidget {
 
 /// Version des regles Firestore attendue par cette version de l'appli
 /// (a changer a chaque fois que firestore.rules change).
-const rulesVersion = '1.7.1';
+const rulesVersion = '1.7.2';
 
 /// Bandeau rouge si la direction n'a pas encore publie les regles Firestore
 /// de cette version (1.6.0). Les regles publiees autorisent la lecture de

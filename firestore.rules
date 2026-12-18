@@ -106,8 +106,13 @@ service cloud.firestore {
       return i < ls.size() ? lineValue(ls[i], p, r) : 0;
     }
     // Appele par la regle du journal « creation » (budget separe).
-    function orderLinesOk(ls, sousTotal) {
-      return ls is list && ls.size() <= 12 && sousTotal == linesTotal(ls);
+    function orderLinesOk(ls, sousTotal, aboId) {
+      return ls is list && (aboId == null
+        ? (ls.size() <= 12 && sousTotal == linesTotal(ls))
+        // Lavage d'une offre fidelite (71) : une ligne gratuite.
+        : (ls.size() == 1 && sousTotal == 0
+           && ls[0].code in ['abo_lavage', 'abo_lavage_moteur']
+           && ls[0].quantite == 1 && ls[0].prixUnitaire == 0));
     }
     function linesTotal(ls) {
       let cat = get(/databases/$(database)/documents/catalogue/prix).data;
@@ -146,7 +151,9 @@ service cloud.firestore {
              'surDevis', 'montantDevis', 'details', 'dateIntervention',
              'jourSouhaite', 'heurePassage', 'paiementMode', 'montantPaye',
              'statutPaiement', 'statut', 'equipe', 'agentNom', 'agentsIntervenants',
-             'observations', 'langue', 'creeLe', 'majLe'])
+             'observations', 'langue', 'creeLe', 'majLe',
+             'abonnement', 'lavagesUtilises', 'moteurUtilise', 'abonnementId'])
+        && aboOk(d, id)
         && d.get('source', 'appli') == 'appli'
         && shortText(d['service'], 200)
         && (d.get('adresse', '') == null || shortText(d.get('adresse', ''), 300))
@@ -169,6 +176,53 @@ service cloud.firestore {
         && (d.position == null
             || (d.position.lat is number && d.position.lng is number))
         && d.creeLe == request.time;
+    }
+
+    // ----------------------------------------- Offres fidelite (71, 18/12)
+    // Achat : une ligne abo_essentiel (4 lavages) ou abo_premium (4 lavages
+    // + 1 moteur) ; la commande d'achat est le 1er lavage. Lavages suivants :
+    // une commande gratuite qui pointe vers l'achat (abonnementId), envoyee
+    // avec +1 sur son compteur (lavagesUtilises). Valable 31 jours.
+    function aboOk(d, id) {
+      return (!('abonnement' in d) || aboPurchaseOk(d))
+        && (!('abonnementId' in d) || aboUseOk(d, id));
+    }
+    function aboPurchaseOk(d) {
+      let t = d.abonnement.type;
+      return d.categorie == 'auto' && !('abonnementId' in d)
+        && t in ['essentiel', 'premium']
+        && d.lignes.size() == 1 && d.lignes[0].code == 'abo_' + t
+        && d.abonnement.keys().hasOnly(['type', 'lavages', 'moteur'])
+        && d.abonnement.lavages == 4
+        && d.abonnement.moteur == (t == 'premium' ? 1 : 0)
+        && d.lavagesUtilises == 1
+        && d.moteurUtilise >= 0 && d.moteurUtilise <= d.abonnement.moteur;
+    }
+    function aboUseOk(d, id) {
+      let ref = /databases/$(database)/documents/commandes/$(d.abonnementId);
+      let before = get(ref).data;
+      let after = getAfter(ref).data;
+      return d.categorie == 'auto'
+        && before.clientId == uid()
+        && after.dernierLavage == id
+        && after.lavagesUtilises == before.lavagesUtilises + 1
+        && after.moteurUtilise == before.moteurUtilise
+             + (d.lignes[0].code == 'abo_lavage_moteur' ? 1 : 0);
+    }
+    // Le client note l'usage d'un lavage sur sa commande d'achat.
+    function clientUsesAbo(id) {
+      let o = resource.data;
+      let n = request.resource.data;
+      return signedIn() && o.clientId == uid()
+        && o.get('abonnement', null) != null
+        && o.statut != 'annulee'
+        && request.time < o.creeLe + duration.value(31 * 24, 'h')
+        && changed().hasOnly(['lavagesUtilises', 'moteurUtilise', 'dernierLavage'])
+        && n.lavagesUtilises == o.lavagesUtilises + 1
+        && n.lavagesUtilises <= o.abonnement.lavages
+        && n.moteurUtilise >= o.moteurUtilise
+        && n.moteurUtilise <= o.abonnement.moteur
+        && getAfter(/databases/$(database)/documents/commandes/$(n.dernierLavage)).data.abonnementId == id;
     }
 
     // Transitions permises a une equipe (acceptation puis terrain).
@@ -266,7 +320,7 @@ service cloud.firestore {
             && orderThrottle())
         || isAdmin();
       allow read: if canSeeOrder(resource.data);
-      allow update: if isAdmin() || teamUpdate() || teamClaim(id);
+      allow update: if isAdmin() || teamUpdate() || teamClaim(id) || clientUsesAbo(id);
       // Seule la direction supprime (donnees d'essai, erreurs).
       allow delete: if isAdmin();
 
@@ -288,7 +342,8 @@ service cloud.firestore {
                   && !exists(/databases/$(database)/documents/commandes/$(id))
                   && request.resource.data.action in ['Commande créée', 'Demande de devis créée']
                   && orderLinesOk(getAfter(/databases/$(database)/documents/commandes/$(id)).data.lignes,
-                       getAfter(/databases/$(database)/documents/commandes/$(id)).data.sousTotal)));
+                       getAfter(/databases/$(database)/documents/commandes/$(id)).data.sousTotal,
+                       getAfter(/databases/$(database)/documents/commandes/$(id)).data.get('abonnementId', null))));
         allow update: if false;
         allow delete: if isAdmin();
       }
@@ -358,7 +413,7 @@ service cloud.firestore {
     // ------------------------------------------- Version des regles
     // L'appli lit reglesVersion/<sa version> : refuse = regles pas publiees.
     match /reglesVersion/{v} {
-      allow read: if v == '1.7.1';
+      allow read: if v == '1.7.2';
       allow write: if false;
     }
 
@@ -447,6 +502,12 @@ service cloud.firestore {
         && request.resource.data.lng is number
         && request.resource.data.le == request.time;
       allow delete: if isAdmin();
+    }
+
+    // ---------------------------------- Coordonnees de l'entreprise (72)
+    match /reglages/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // ------------------------------------------------- Autres services

@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
+import '../motion.dart';
 import 'checkout_screen.dart';
 import 'quote_screen.dart';
 import 'total_bar.dart';
@@ -189,6 +190,18 @@ class _GpsScreenState extends State<GpsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          AppearIn(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                'assets/equipe-gps.jpg',
+                height: 170,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           const DataPlanNote(),
           const SizedBox(height: 10),
           sectionTitle(

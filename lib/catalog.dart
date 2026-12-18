@@ -410,6 +410,54 @@ class OrderLine {
   };
 }
 
+// ------------------------------------------------- OFFRES FIDELITE (71)
+
+/// Offre fidelite auto detailing (18/12) : meme prix pour tous les
+/// vehicules, 4 lavages simples (+ 1 moteur en Premium) sur 31 jours.
+class LoyaltyOffer {
+  final String type; // essentiel | premium
+  final Label name;
+  final Label content;
+  final int price;
+  final int usualPrice;
+  final int washes;
+  final int engine;
+  const LoyaltyOffer(
+    this.type,
+    this.name,
+    this.content,
+    this.price,
+    this.usualPrice, {
+    this.washes = 4,
+    this.engine = 0,
+  });
+  String get code => 'abo_$type';
+}
+
+const loyaltyOffers = [
+  LoyaltyOffer(
+    'essentiel',
+    Label('Offre Essentiel', 'العرض الأساسي'),
+    Label('4 lavages simples par mois', '4 غسلات بسيطة في الشهر'),
+    15000,
+    20000,
+  ),
+  LoyaltyOffer(
+    'premium',
+    Label('Offre Premium', 'العرض المميز'),
+    Label(
+      '4 lavages simples + 1 nettoyage moteur par mois',
+      '4 غسلات بسيطة + تنظيف المحرك مرة في الشهر',
+    ),
+    25000,
+    30000,
+    engine: 1,
+  ),
+];
+
+/// Duree d'une offre fidelite (verifiee aussi par le serveur).
+const loyaltyDays = 31;
+
 /// Code catalogue d'une prestation auto pour une categorie de vehicule.
 String autoCode(String serviceId, int vehicle) => 'auto_${serviceId}_$vehicle';
 
@@ -423,6 +471,7 @@ Map<String, int> get priceCodes => {
   for (final s in autoServices)
     for (var v = 0; v < vehicleCategories.length; v++)
       autoCode(s.id, v): s.prices[v],
+  for (final o in loyaltyOffers) o.code: o.price,
 };
 
 /// Prix au m² par code (tapis, moquettes, locaux).

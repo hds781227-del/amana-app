@@ -31,6 +31,11 @@ class CheckoutScreen extends StatefulWidget {
 
   /// Commande saisie par la direction pour un client qui a telephone.
   final Map<String, dynamic>? phoneClient;
+
+  /// Offre fidelite (71) : champs de l'achat, ou lavage a decompter.
+  final Map<String, dynamic> extra;
+  final DocumentReference<Map<String, dynamic>>? useLoyalty;
+  final bool loyaltyEngine;
   const CheckoutScreen({
     super.key,
     required this.category,
@@ -42,6 +47,9 @@ class CheckoutScreen extends StatefulWidget {
     this.details = const {},
     this.location,
     this.phoneClient,
+    this.extra = const {},
+    this.useLoyalty,
+    this.loyaltyEngine = false,
   });
 
   @override
@@ -145,6 +153,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         payment: _payment,
         location: where,
         langue: langue,
+        extra: widget.extra,
+        useLoyalty: widget.useLoyalty,
+        loyaltyEngine: widget.loyaltyEngine,
       );
       if (!mounted) return;
       final (title, body) = status == SendStatus.sent
@@ -357,9 +368,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             TextFormField(
               controller: _landmark,
               maxLength: 300,
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? tr(context, 'required')
-                  : null,
               decoration: InputDecoration(labelText: tr(context, 'landmark')),
             ),
             if (_phone == null) ...[

@@ -30,6 +30,14 @@ import 'models.dart';
                 : 'Équipe $team · passage prévu à $h'),
     );
   }
+  if (beforeStatus != st && st == 'arrivee') {
+    return (
+      title: ar ? 'وصل فريقك 🚗' : 'Votre équipe est arrivée 🚗',
+      body: ar
+          ? 'الفريق $team ينتظرك في الخارج.'
+          : 'L\'équipe $team vous attend dehors.',
+    );
+  }
   if (beforeStatus != st) {
     final l = statusLabels[st];
     return (title: num, body: l == null ? '$st' : (ar ? l.ar : l.fr));
@@ -42,6 +50,32 @@ import 'models.dart';
   }
   return null;
 }
+
+/// Notification client ; l'arrivee de l'equipe a son propre son : 4 petits
+/// bips ronds (remarque 67, choix D du 18/12).
+NotificationDetails clientNotification({bool arrival = false}) => arrival
+    ? const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'arrivee_equipe_v1',
+          'Arrivée de l\'équipe',
+          channelDescription: 'Votre équipe est devant chez vous',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
+          sound: RawResourceAndroidNotificationSound('amana_arrivee'),
+        ),
+        iOS: DarwinNotificationDetails(sound: 'arrivee.wav'),
+      )
+    : const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'commandes',
+          'Commandes',
+          channelDescription: 'Commandes, missions et statuts',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      );
 
 /// Le client a-t-il une commande qui merite d'etre suivie appli fermee ?
 /// Une commande sans nouvelle depuis 24 h ne compte plus : la
@@ -97,27 +131,25 @@ class ClientWatch {
       _last[doc.id] = (d['statut'], d['heurePassage']);
       if (first || before == null) continue;
       final m = clientMessage(before.$1, before.$2, d, ar);
-      if (m != null) _show(m.title, m.body);
+      if (m != null) {
+        _show(
+          m.title,
+          m.body,
+          arrival: before.$1 != 'arrivee' && d['statut'] == 'arrivee',
+        );
+      }
     }
     _orders = [for (final d in snap.docs) d.data()];
     if (!clientHasActive(_orders)) onIdle();
   }
 
-  Future<void> _show(String title, String body) async {
+  Future<void> _show(String title, String body, {bool arrival = false}) async {
     try {
       await plugin.show(
         id: _id++,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'commandes',
-            'Commandes',
-            channelDescription: 'Commandes, missions et statuts',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-        ),
+        notificationDetails: clientNotification(arrival: arrival),
       );
     } catch (_) {}
   }

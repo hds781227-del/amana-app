@@ -645,6 +645,52 @@ class PriceAlert extends StatelessWidget {
   }
 }
 
+/// Offre fidelite (1.7.2) : achat de l'offre ou lavage deja paye.
+class LoyaltyNote extends StatelessWidget {
+  final Map<String, dynamic> order;
+  const LoyaltyNote(this.order, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final String text;
+    if ((order['abonnementId'] ?? '') != '') {
+      text =
+          'Lavage compris dans l\'offre fidélité du client : déjà payé, '
+          'ne rien encaisser.';
+    } else if (order['abonnement'] is Map) {
+      final a = order['abonnement'] as Map;
+      text =
+          'Achat de l\'offre fidélité ${'${a['type']}'.toUpperCase()} '
+          '(${a['lavages']} lavages valables 1 mois). Ce passage = lavage n°1. '
+          'Encaisser le prix de l\'offre.';
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      color: const Color(0xFFFFF4E8),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.card_giftcard, color: AppColors.orange, size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Valider / refuser un paiement avec un message clair en cas de souci.
 Future<void> decidePayment(
   BuildContext context,

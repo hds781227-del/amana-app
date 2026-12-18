@@ -11,6 +11,7 @@ import '../finance.dart';
 import '../icons.dart';
 import '../l10n.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../orders.dart';
 import '../staff/common.dart';
 import '../theme.dart';
@@ -297,7 +298,11 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     }
     final agent = _agent ?? await _chooseAgent(team);
     if (agent == null || !mounted) return;
-    final r = await OrderService.claim(d.reference, team, agent);
+    // Reponse immediate a l'appui (remarque 68) : ecran d'attente.
+    final r = await claimWithFeedback(
+      context,
+      OrderService.claim(d.reference, team, agent),
+    );
     if (!mounted) return;
     final ok = r == ClaimResult.ok;
     snack(context, claimMessage(context, r), error: !ok);
@@ -884,135 +889,143 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     final o = d.data();
     final pos = o['position'] as Map<String, dynamic>?;
     final spec = _catIcon(o['categorie']);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: highlight || free ? AppColors.orange : AppColors.border,
-          width: highlight || free ? 2.5 : 1,
+    return AppearIn(
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: highlight || free ? AppColors.orange : AppColors.border,
+            width: highlight || free ? 2.5 : 1,
+          ),
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _openMission(d, team),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ServiceIcon(spec, size: 48),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${o['service'] ?? ''}',
-                          style: _big.copyWith(fontSize: 19),
-                        ),
-                        Text(
-                          categoryName(o['categorie']),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              StatusChip(o['statut']),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.place, color: AppColors.orange, size: 22),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '${o['quartier'] ?? ''}'
-                      '${'${o['repere'] ?? ''}'.isEmpty ? '' : ' · ${o['repere']}'}',
-                      style: _mid,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  const Icon(Icons.schedule, color: AppColors.navy, size: 22),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(whenText(context, o), style: _mid)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                amountText(context, o),
-                style: priceStyle.copyWith(fontSize: 20),
-              ),
-              Text(
-                'N° ${o['numero'] ?? d.id}',
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              if (free && !_busy)
-                bigButton(
-                  pick(context, 'JE PRENDS CETTE COMMANDE', 'آخذ هذا الطلب'),
-                  Icons.pan_tool_alt,
-                  () => _claim(d, team),
-                  color: AppColors.orange,
-                ),
-              if (free && _busy)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    pick(
-                      context,
-                      '🔒 Terminez d\'abord votre mission en cours pour prendre celle-ci.',
-                      '🔒 أنهِ مهمتك الحالية أولًا لأخذ هذه.',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ),
-              if (!free && activeStatuses.contains(o['statut'])) ...[
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _openMission(d, team),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    ServiceIcon(spec, size: 48),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: bigButton(
-                        pick(context, 'Appeler', 'اتصال'),
-                        Icons.phone,
-                        () => callPhone(context, '${o['telephone'] ?? ''}'),
-                        color: _green,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: bigButton(
-                        pick(context, 'Itinéraire', 'المسار'),
-                        Icons.directions,
-                        pos == null ? null : () => openRoute(context, pos),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${o['service'] ?? ''}',
+                            style: _big.copyWith(fontSize: 19),
+                          ),
+                          Text(
+                            categoryName(o['categorie']),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-              if (free && pos != null)
-                TextButton.icon(
-                  onPressed: () => openRoute(context, pos),
-                  icon: const Icon(Icons.map),
-                  label: Text(
-                    pick(context, 'Voir sur Google Maps', 'عرض على الخريطة'),
-                    style: const TextStyle(fontSize: 16),
-                  ),
+                const SizedBox(height: 8),
+                StatusChip(o['statut']),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.place, color: AppColors.orange, size: 22),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${o['quartier'] ?? ''}'
+                        '${'${o['repere'] ?? ''}'.isEmpty ? '' : ' · ${o['repere']}'}',
+                        style: _mid,
+                      ),
+                    ),
+                  ],
                 ),
-            ],
+                Row(
+                  children: [
+                    const Icon(Icons.schedule, color: AppColors.navy, size: 22),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(whenText(context, o), style: _mid)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  amountText(context, o),
+                  style: priceStyle.copyWith(fontSize: 20),
+                ),
+                Text(
+                  'N° ${o['numero'] ?? d.id}',
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                if (free && !_busy)
+                  Pulse(
+                    child: bigButton(
+                      pick(
+                        context,
+                        'JE PRENDS CETTE COMMANDE',
+                        'آخذ هذا الطلب',
+                      ),
+                      Icons.pan_tool_alt,
+                      () => _claim(d, team),
+                      color: AppColors.orange,
+                    ),
+                  ),
+                if (free && _busy)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      pick(
+                        context,
+                        '🔒 Terminez d\'abord votre mission en cours pour prendre celle-ci.',
+                        '🔒 أنهِ مهمتك الحالية أولًا لأخذ هذه.',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                if (!free && activeStatuses.contains(o['statut'])) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: bigButton(
+                          pick(context, 'Appeler', 'اتصال'),
+                          Icons.phone,
+                          () => callPhone(context, '${o['telephone'] ?? ''}'),
+                          color: _green,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: bigButton(
+                          pick(context, 'Itinéraire', 'المسار'),
+                          Icons.directions,
+                          pos == null ? null : () => openRoute(context, pos),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (free && pos != null)
+                  TextButton.icon(
+                    onPressed: () => openRoute(context, pos),
+                    icon: const Icon(Icons.map),
+                    label: Text(
+                      pick(context, 'Voir sur Google Maps', 'عرض على الخريطة'),
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1248,11 +1261,10 @@ class _MissionScreenState extends State<MissionScreen> {
       return;
     }
     final agent = await _agent();
-    if (agent == null) return;
-    final r = await OrderService.claim(
-      widget.doc.reference,
-      widget.team,
-      agent,
+    if (agent == null || !mounted) return;
+    final r = await claimWithFeedback(
+      context,
+      OrderService.claim(widget.doc.reference, widget.team, agent),
     );
     if (!mounted) return;
     final ok = r == ClaimResult.ok;
@@ -1320,6 +1332,7 @@ class _MissionScreenState extends State<MissionScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               PriceAlert(o, forTeam: true),
+              LoyaltyNote(o),
               Row(
                 children: [
                   ServiceIcon(_catIcon(o['categorie']), size: 52),
@@ -1815,5 +1828,47 @@ class DayPlanTable extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Pendant la prise d'une commande : ecran d'attente tout de suite, pour
+/// que l'equipe voie que l'appui a ete pris en compte (remarque 68).
+Future<ClaimResult> claimWithFeedback(
+  BuildContext context,
+  Future<ClaimResult> claim,
+) async {
+  final nav = Navigator.of(context, rootNavigator: true);
+  var open = true;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            const CircularProgressIndicator(color: AppColors.orange),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Text(
+                pick(ctx, 'Prise de la commande…', 'جارٍ أخذ الطلب…'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ).whenComplete(() => open = false);
+  try {
+    return await claim.timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => ClaimResult.offline,
+    );
+  } finally {
+    if (open) nav.pop();
   }
 }

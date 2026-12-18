@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'catalog.dart';
+import 'company.dart';
 import 'finance.dart';
 import 'l10n.dart';
 import 'models.dart';
@@ -359,7 +360,7 @@ Future<void> showContacts(BuildContext context, [String text = '']) =>
                 ),
               ),
               const SizedBox(height: 8),
-              for (final p in companyPhones)
+              for (final p in CompanyInfo.current.phones)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
@@ -394,6 +395,8 @@ Future<void> showContacts(BuildContext context, [String text = '']) =>
                     ],
                   ),
                 ),
+              const Divider(height: 20),
+              const FindUsButtons(),
             ],
           ),
         ),
@@ -442,5 +445,55 @@ class _DoubleBackToExitState extends State<DoubleBackToExit> {
         );
     },
     child: widget.child,
+  );
+}
+
+/// « Nous trouver » (itineraire Google Maps) et notre page TikTok
+/// (remarques 70 et 72). Adresse et liens modifiables par la direction.
+class FindUsButtons extends StatelessWidget {
+  const FindUsButtons({super.key});
+
+  @override
+  Widget build(BuildContext context) => CompanyBuilder(
+    builder: (context, c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  foregroundColor: AppColors.navy,
+                ),
+                onPressed: () => openUri(context, Uri.parse(c.mapsUrl)),
+                icon: const Icon(Icons.place, color: AppColors.orange),
+                label: Text(pick(context, 'Nous trouver', 'موقعنا')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: () => openUri(context, Uri.parse(c.tiktok)),
+                icon: const Icon(Icons.music_note),
+                label: Text(pick(context, 'Nos vidéos TikTok', 'فيديوهاتنا')),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            c.address,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.muted),
+          ),
+        ),
+      ],
+    ),
   );
 }

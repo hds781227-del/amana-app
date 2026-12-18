@@ -67,6 +67,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     (Icons.location_city, 'Quartiers'),
     (Icons.design_services, 'Autres services'),
     (Icons.star, 'Avis des clients'),
+    (Icons.storefront, 'Coordonnées de l\'entreprise'),
     (Icons.restart_alt, 'Données de test'),
   ];
 
@@ -101,6 +102,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     9 => const QuartiersView(),
     10 => const ServicesAdminView(),
     11 => const ReviewsAdminView(),
+    12 => const CompanySettingsView(),
     _ => ResetView(data: data),
   };
 

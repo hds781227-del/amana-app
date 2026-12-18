@@ -3,6 +3,7 @@ import '../safe_field.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../company.dart';
 import '../finance.dart';
 import '../location.dart';
 import '../models.dart';
@@ -669,6 +670,161 @@ class ServicesAdminView extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+// ------------------------------------------- Coordonnees de l'entreprise
+
+/// Adresse, lien Google Maps (« Nous trouver »), numeros et TikTok :
+/// la direction les change a tout moment, sans nouvelle version
+/// (remarque 72, 18/12).
+class CompanySettingsView extends StatefulWidget {
+  const CompanySettingsView({super.key});
+
+  @override
+  State<CompanySettingsView> createState() => _CompanySettingsViewState();
+}
+
+class _CompanySettingsViewState extends State<CompanySettingsView> {
+  final _address = TextEditingController();
+  final _maps = TextEditingController();
+  final _tiktok = TextEditingController();
+  final _phones = [for (var i = 0; i < 4; i++) TextEditingController()];
+  bool _loaded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    CompanyInfo.doc
+        .get()
+        .then((s) => _fill(CompanyInfo.fromMap(s.data())))
+        .catchError((Object _) => _fill(CompanyInfo.defaults));
+  }
+
+  void _fill(CompanyInfo c) {
+    if (!mounted) return;
+    setState(() {
+      _address.text = c.address;
+      _maps.text = c.mapsUrl;
+      _tiktok.text = c.tiktok;
+      for (var i = 0; i < _phones.length; i++) {
+        _phones[i].text = i < c.phones.length ? localPhone(c.phones[i]) : '';
+      }
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_address, _maps, _tiktok, ..._phones]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final phones = <String>[];
+    for (final c in _phones) {
+      if (c.text.trim().isEmpty) continue;
+      final p = normalizePhone(c.text);
+      if (p == null) {
+        snack(context, 'Numéro invalide : ${c.text} (8 chiffres)', error: true);
+        return;
+      }
+      phones.add(p);
+    }
+    bool link(String s) => s.startsWith('https://');
+    if (phones.isEmpty) {
+      snack(context, 'Gardez au moins un numéro.', error: true);
+      return;
+    }
+    if (!link(_maps.text.trim()) || !link(_tiktok.text.trim())) {
+      snack(context, 'Les liens doivent commencer par https://', error: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await CompanyInfo.doc.set(
+        CompanyInfo(
+          address: _address.text.trim(),
+          mapsUrl: _maps.text.trim(),
+          phones: phones,
+          tiktok: _tiktok.text.trim(),
+        ).toMap(),
+      );
+      if (mounted) snack(context, 'Enregistré : les clients le voient déjà.');
+    } catch (e) {
+      if (mounted) snack(context, '$e', error: true);
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Ces informations s\'affichent chez les clients (« Nous contacter », '
+          '« Nous trouver », TikTok). Après un déménagement, collez ici le '
+          'nouveau lien Google Maps : dans Google Maps, touchez votre '
+          'adresse, puis « Partager », puis « Copier le lien ».',
+          style: TextStyle(color: AppColors.muted),
+        ),
+        sectionTitle('Adresse'),
+        TextField(
+          controller: _address,
+          maxLength: 200,
+          decoration: const InputDecoration(
+            labelText: 'Adresse écrite (quartier, avenue)',
+          ),
+        ),
+        TextField(
+          controller: _maps,
+          decoration: InputDecoration(
+            labelText: 'Lien Google Maps (« Nous trouver »)',
+            suffixIcon: IconButton(
+              tooltip: 'Essayer le lien',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => openUri(context, Uri.parse(_maps.text.trim())),
+            ),
+          ),
+        ),
+        sectionTitle('Numéros (Appeler et WhatsApp)'),
+        for (final c in _phones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TextField(
+              controller: c,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                prefixText: '+235 ',
+                hintText: '60 05 79 78 (laisser vide si inutile)',
+              ),
+            ),
+          ),
+        sectionTitle('TikTok'),
+        TextField(
+          controller: _tiktok,
+          decoration: InputDecoration(
+            labelText: 'Lien de la page TikTok',
+            suffixIcon: IconButton(
+              tooltip: 'Essayer le lien',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => openUri(context, Uri.parse(_tiktok.text.trim())),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ElevatedButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: const Icon(Icons.save),
+          label: const Text('Enregistrer'),
+        ),
+      ],
     );
   }
 }

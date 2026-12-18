@@ -6,6 +6,8 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'loyalty_screen.dart';
+import '../motion.dart';
 import 'checkout_screen.dart';
 import 'total_bar.dart';
 
@@ -55,6 +57,25 @@ class _AutoScreenState extends State<AutoScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ClipCarousel(
+            height: 170,
+            clips: [
+              (
+                Clips.mousse,
+                pick(context, 'Lavage mousse complet', 'غسيل كامل بالرغوة'),
+              ),
+              (
+                Clips.polissage,
+                pick(context, 'Polissage brillant', 'تلميع لامع'),
+              ),
+              (
+                Clips.interieurAuto,
+                pick(context, 'Intérieur comme neuf', 'داخلية كالجديدة'),
+              ),
+            ],
+          ),
+          LoyaltyBanner(location: widget.location),
+          const SizedBox(height: 4),
           Text(
             tr(context, 'vehicle'),
             style: const TextStyle(fontWeight: FontWeight.w700),
