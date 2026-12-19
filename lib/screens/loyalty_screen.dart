@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../catalog.dart';
 import '../finance.dart';
+import '../icons.dart';
 import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
@@ -234,57 +235,45 @@ class _OfferCard extends StatelessWidget {
 }
 
 /// Bandeau « Offres fidélité » (accueil et auto detailing).
-class LoyaltyBanner extends StatelessWidget {
+/// Ligne « Offres fidélité » dans la liste AMANA AUTO DETAILING (19/12 :
+/// plus de banniere sur l'accueil, l'offre est rangee avec les prestations).
+class LoyaltyLine extends StatelessWidget {
   final ClientLocation? location;
-  const LoyaltyBanner({super.key, this.location});
+  const LoyaltyLine({super.key, this.location});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Material(
-      color: AppColors.orange,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => LoyaltyScreen(location: location)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              const Pulse(
-                child: Icon(Icons.card_giftcard, color: Colors.white, size: 36),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pick(context, 'OFFRES FIDÉLITÉ', 'عروض الوفاء'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 18,
-                      ),
-                    ),
-                    Text(
-                      pick(
-                        context,
-                        '4 lavages auto : 15 000 F au lieu de 20 000',
-                        '4 غسلات: 15 000 بدل 20 000',
-                      ),
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.white),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(top: 6),
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => LoyaltyScreen(location: location)),
       ),
+      leading: const ServiceIcon((
+        Icons.card_giftcard,
+        AppColors.orange,
+      ), size: 40),
+      title: Text(
+        pick(context, 'Offres fidélité (4 lavages)', 'عروض الوفاء (4 غسلات)'),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            pick(
+              context,
+              'Essentiel ou Premium (avec moteur), valables 1 mois',
+              'أساسي أو مميز (مع المحرك)، صالحة لمدة شهر',
+            ),
+          ),
+          Text(
+            pick(context, 'À partir de 15 000 FCFA', 'ابتداءً من 15 000 فرنك'),
+            style: priceStyleSmall,
+          ),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
     ),
   );
 }

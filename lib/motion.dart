@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
-import 'theme.dart';
-
-/// Animations legeres (remarque 69, 18/12) : les elements apparaissent en
-/// douceur, quelques icones « respirent », et de courts extraits des videos
-/// AMANA (3 a 5 s, sans son) tournent en boucle.
+/// Animations legeres : les elements apparaissent en douceur, les icones
+/// arrivent avec un petit rebond, quelques boutons « respirent », et les
+/// fenetres s'ouvrent/se ferment en glissant (remarques du 18 et 19/12).
+/// Pas de video dans l'appli (retirees le 19/12 a la demande de la direction).
 
 /// Apparition : fondu + leger glissement vers le haut.
 class AppearIn extends StatefulWidget {
@@ -89,159 +87,77 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Extraits video AMANA (assets/clips) : 3 a 5 s, sans son, en boucle.
-class Clips {
-  static const canape = 'assets/clips/canape.mp4';
-  static const tapis = 'assets/clips/tapis.mp4';
-  static const cour = 'assets/clips/cour-avant-apres.mp4';
-  static const vitres = 'assets/clips/vitres.mp4';
-  static const polissage = 'assets/clips/polissage.mp4';
-  static const interieurAuto = 'assets/clips/interieur-auto.mp4';
-  static const mousse = 'assets/clips/lavage-mousse.mp4';
-}
-
-/// Video courte en boucle, muette, avec un titre par-dessus. En cas de
-/// souci (vieux telephone), on montre simplement un fond de couleur.
-class ClipBanner extends StatefulWidget {
-  final String asset;
-  final String? title;
-  final double height;
-  final VoidCallback? onTap;
-  const ClipBanner(
-    this.asset, {
-    super.key,
-    this.title,
-    this.height = 180,
-    this.onTap,
-  });
+/// Ouverture / fermeture des fenetres (19/12) : la nouvelle page glisse
+/// depuis le cote et apparait en fondu ; a la fermeture, elle repart du
+/// meme cote. La page du dessous recule legerement.
+class AmanaPageTransitionsBuilder extends PageTransitionsBuilder {
+  const AmanaPageTransitionsBuilder();
 
   @override
-  State<ClipBanner> createState() => _ClipBannerState();
-}
-
-class _ClipBannerState extends State<ClipBanner> {
-  VideoPlayerController? _v;
-  bool _ready = false;
+  Duration get transitionDuration => const Duration(milliseconds: 380);
 
   @override
-  void initState() {
-    super.initState();
-    final v = _v = VideoPlayerController.asset(
-      widget.asset,
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final inCurve = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
     );
-    v
-        .initialize()
-        .then((_) async {
-          await v.setVolume(0);
-          await v.setLooping(true);
-          await v.play();
-          if (mounted) setState(() => _ready = true);
-        })
-        .catchError((Object _) {});
-  }
-
-  @override
-  void dispose() {
-    _v?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final v = _v;
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          height: widget.height,
-          width: double.infinity,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: AppColors.navy),
-              if (_ready && v != null)
-                FittedBox(
-                  fit: BoxFit.cover,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: v.value.size.width,
-                    height: v.value.size.height,
-                    child: VideoPlayer(v),
-                  ),
-                ),
-              if (widget.title != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0xCC12345A)],
-                      ),
-                    ),
-                    child: Text(
-                      widget.title!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+    final outCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: Offset.zero,
+        end: Offset(rtl ? 0.08 : -0.08, 0),
+      ).animate(outCurve),
+      child: SlideTransition(
+        position: Tween(
+          begin: Offset(rtl ? -0.25 : 0.25, 0),
+          end: Offset.zero,
+        ).animate(inCurve),
+        child: FadeTransition(opacity: inCurve, child: child),
       ),
     );
   }
 }
 
-/// Plusieurs extraits qui se succedent (accueil), avec fondu enchaine.
-class ClipCarousel extends StatefulWidget {
-  final List<(String, String)> clips; // (asset, titre)
-  final double height;
-  const ClipCarousel({super.key, required this.clips, this.height = 200});
+const amanaPageTransitions = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: AmanaPageTransitionsBuilder(),
+    TargetPlatform.iOS: AmanaPageTransitionsBuilder(),
+    TargetPlatform.windows: AmanaPageTransitionsBuilder(),
+    TargetPlatform.macOS: AmanaPageTransitionsBuilder(),
+    TargetPlatform.linux: AmanaPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: AmanaPageTransitionsBuilder(),
+  },
+);
+
+/// Petit rebond a l'apparition d'une icone (une seule fois).
+class IconPop extends StatelessWidget {
+  final Widget child;
+  const IconPop({super.key, required this.child});
 
   @override
-  State<ClipCarousel> createState() => _ClipCarouselState();
-}
-
-class _ClipCarouselState extends State<ClipCarousel> {
-  int _i = 0;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() => _i = (_i + 1) % widget.clips.length);
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.clips[_i];
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 600),
-      child: ClipBanner(
-        c.$1,
-        key: ValueKey(_i),
-        title: c.$2,
-        height: widget.height,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 700),
+    curve: Curves.elasticOut,
+    builder: (_, v, c) => Transform.rotate(
+      angle: (1 - v) * -0.35,
+      child: Transform.scale(scale: 0.55 + 0.45 * v, child: c),
+    ),
+    child: child,
+  );
 }

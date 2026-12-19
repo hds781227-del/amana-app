@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 /// Charte graphique ETS TAP-PAUL AMANA.
 class AppColors {
   static const navy = Color(0xFF12345A);
@@ -20,6 +22,7 @@ ThemeData buildTheme() {
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Arial',
+    pageTransitionsTheme: amanaPageTransitions,
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.navy,

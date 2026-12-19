@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// Icones de couleur pour chaque service : elles guident aussi les
@@ -108,16 +109,18 @@ class ServiceIcon extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: spec.$2,
-      borderRadius: BorderRadius.circular(size * 0.28),
+  Widget build(BuildContext context) => IconPop(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: spec.$2,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: painter != null
+          ? CustomPaint(painter: painter)
+          : Icon(spec.$1, color: Colors.white, size: size * 0.58),
     ),
-    child: painter != null
-        ? CustomPaint(painter: painter)
-        : Icon(spec.$1, color: Colors.white, size: size * 0.58),
   );
 }
 

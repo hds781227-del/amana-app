@@ -6,7 +6,6 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
-import '../motion.dart';
 import 'checkout_screen.dart';
 import 'premises_screen.dart';
 import 'quote_screen.dart';
@@ -329,21 +328,6 @@ class _NadifScreenState extends State<NadifScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ClipCarousel(
-            height: 170,
-            clips: [
-              (
-                Clips.canape,
-                pick(context, 'Salons comme neufs', 'صالونات كالجديدة'),
-              ),
-              (
-                Clips.tapis,
-                pick(context, 'Tapis lavés en profondeur', 'سجاد مغسول بعمق'),
-              ),
-              (Clips.vitres, pick(context, 'Vitres impeccables', 'زجاج نظيف')),
-            ],
-          ),
-          const SizedBox(height: 12),
           _section(
             'canape',
             pick(

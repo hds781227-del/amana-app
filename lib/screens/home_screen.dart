@@ -7,7 +7,6 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
-import 'loyalty_screen.dart';
 import '../motion.dart';
 import 'auto_screen.dart';
 import 'gps_screen.dart';
@@ -186,32 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           AppearIn(child: WelcomeGreeting(name: '${client['nom'] ?? ''}')),
           const SizedBox(height: 8),
-          AppearIn(
-            delay: const Duration(milliseconds: 120),
-            child: ClipCarousel(
-              height: 190,
-              clips: [
-                (
-                  Clips.cour,
-                  pick(context, 'Avant / après AMANA', 'قبل / بعد أمانة'),
-                ),
-                (
-                  Clips.canape,
-                  pick(context, 'Salons et matelas', 'صالونات ومراتب'),
-                ),
-                (
-                  Clips.mousse,
-                  pick(
-                    context,
-                    'Lavage auto à domicile',
-                    'غسيل السيارات في المنزل',
-                  ),
-                ),
-                (Clips.polissage, pick(context, 'Polissage', 'تلميع')),
-              ],
-            ),
-          ),
-          const LoyaltyBanner(),
           sectionTitle(tr(context, 'ourServices')),
           cat(
             Category.nadif,

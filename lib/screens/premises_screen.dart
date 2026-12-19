@@ -6,7 +6,6 @@ import '../l10n.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../ui.dart';
-import '../motion.dart';
 import 'checkout_screen.dart';
 import 'total_bar.dart';
 
@@ -222,16 +221,6 @@ class _PremisesScreenState extends State<PremisesScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ClipBanner(
-            Clips.cour,
-            title: pick(
-              context,
-              'Avant / après : nos chantiers',
-              'قبل / بعد: أعمالنا',
-            ),
-            height: 160,
-          ),
-          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 12),
